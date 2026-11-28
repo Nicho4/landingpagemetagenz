@@ -84,9 +84,50 @@ export function HighlightReel() {
   return (
     <section
       ref={sectionRef}
-      className="relative py-16 md:py-24 bg-gradient-to-br from-[#F6F0E6] via-[#F3EADF] to-[#EFE5D6] overflow-x-clip"
+      className="relative py-16 md:py-24 bg-[#F6F0E6] overflow-x-clip"
     >
-      <div className="container mx-auto px-5 sm:px-6 relative">
+      {/* Pinned photo-wall poster softened under a warm frosted cream blur veil */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden"
+      >
+        {/* Mobile: keep tile scale compact so multiple pinned polaroids show cleanly inside tall portrait viewports */}
+        <div
+          className="md:hidden absolute -inset-2 blur-[2px] opacity-85"
+          style={{
+            backgroundImage: "url('/Images/highlight-backdrop.webp')",
+            backgroundSize: "720px auto",
+            backgroundRepeat: "repeat-y",
+            backgroundPosition: "top center",
+          }}
+        />
+        {/* Desktop: single full-bleed 16:9 photo-wall poster */}
+        <Image
+          src="/Images/highlight-backdrop.webp"
+          alt=""
+          fill
+          sizes="100vw"
+          className="hidden md:block object-cover object-center blur-[2.5px] lg:blur-[3px] scale-[1.03] opacity-85"
+        />
+        <div
+          className="hidden md:block absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(108deg, rgba(246, 240, 230, 0.76) 0%, rgba(243, 234, 223, 0.58) 52%, rgba(239, 229, 214, 0.54) 100%)",
+          }}
+        />
+        <div
+          className="md:hidden absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(246, 240, 230, 0.72) 0%, rgba(243, 234, 223, 0.62) 45%, rgba(239, 229, 214, 0.56) 100%)",
+          }}
+        />
+        <div className="absolute inset-x-0 top-0 h-16 md:h-20 bg-gradient-to-b from-[#F6F0E6] via-[#F6F0E6]/65 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-16 md:h-20 bg-gradient-to-t from-[#FDFBF7] via-[#F6F0E6]/65 to-transparent" />
+      </div>
+
+      <div className="container mx-auto px-5 sm:px-6 relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 lg:gap-16 items-center">
           <div className="md:col-span-6 lg:col-span-6">
             <motion.p
@@ -161,7 +202,7 @@ export function HighlightReel() {
                 href={WATCH_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center min-h-11 font-sans text-sm text-[#5C5044] underline underline-offset-4 hover:text-[#A84B2E] transition-colors"
+                className="inline-flex items-center min-h-11 font-sans text-sm font-medium text-[#3D352E] underline underline-offset-4 hover:text-[#A84B2E] transition-colors"
               >
                 Video tidak muncul? Tonton langsung di YouTube
               </a>
