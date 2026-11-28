@@ -184,11 +184,11 @@ const structuredData = {
       "@id": `${SITE_URL}/#highlight-reel`,
       name: "Highlight Reel Youth Camp 2026 MetaGenz",
       description:
-        "Cuplikan 47 detik kebersamaan Youth Camp 2026 komunitas youth MetaGenz GBT Bukit Carmel Surabaya.",
+        "Cuplikan kebersamaan Youth Camp 2026 komunitas youth MetaGenz GBT Bukit Carmel Surabaya.",
       thumbnailUrl: "https://img.youtube.com/vi/6AsZGKh5qcw/hqdefault.jpg",
+      uploadDate: "2026-07-29T04:38:25-07:00",
       embedUrl: "https://www.youtube.com/embed/6AsZGKh5qcw",
-      contentUrl: "https://youtu.be/6AsZGKh5qcw",
-      duration: "PT47S",
+      duration: "PT55S",
       publisher: {
         "@id": `${SITE_URL}/#organization`,
       },
