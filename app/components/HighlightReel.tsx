@@ -1,15 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "motion/react";
+import { motion, useTransform } from "motion/react";
 import { Play, X } from "lucide-react";
 import Image from "next/image";
+import { useDesktopParallax } from "@/lib/use-desktop-parallax";
 import { useBackgroundMusic } from "./BackgroundMusicContext";
 import { PostalStamp } from "./ui/ScrapbookGraphics";
 
@@ -35,26 +30,20 @@ const PAN_Y = { touchAction: "pan-y" as const };
 export function HighlightReel() {
   const [playing, setPlaying] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const {
+    sectionRef,
+    scrollYProgress,
+    enabled: parallaxEnabled,
+    prefersReducedMotion,
+  } = useDesktopParallax<HTMLElement>();
   const { duck, unduck } = useBackgroundMusic();
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"],
-  });
-  const smoothScroll = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 22,
-    restDelta: 0.001,
-  });
-
   // Scroll-linked floating parallax on the two pinned polaroid props and postal seal (zero idle loop).
-  const leftPolaroidY = useTransform(smoothScroll, [0, 1], [42, -42]);
-  const leftPolaroidRotate = useTransform(smoothScroll, [0, 1], [-12, -3]);
-  const rightPolaroidY = useTransform(smoothScroll, [0, 1], [-36, 38]);
-  const rightPolaroidRotate = useTransform(smoothScroll, [0, 1], [11, 2]);
-  const stampRotate = useTransform(smoothScroll, [0, 1], [-20, 26]);
+  const leftPolaroidY = useTransform(scrollYProgress, [0, 1], [42, -42]);
+  const leftPolaroidRotate = useTransform(scrollYProgress, [0, 1], [-12, -3]);
+  const rightPolaroidY = useTransform(scrollYProgress, [0, 1], [-36, 38]);
+  const rightPolaroidRotate = useTransform(scrollYProgress, [0, 1], [11, 2]);
+  const stampRotate = useTransform(scrollYProgress, [0, 1], [-20, 26]);
 
   // Do not force mute=1 because playback starts from an explicit Play click gesture.
   const buildSrc = () =>
@@ -88,7 +77,7 @@ export function HighlightReel() {
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [playing, unduck]);
+  }, [playing, sectionRef, unduck]);
 
   const videoSrc = playing ? buildSrc() : null;
 
@@ -184,11 +173,11 @@ export function HighlightReel() {
             <motion.div
               aria-hidden="true"
               style={
-                prefersReducedMotion
-                  ? undefined
-                  : { y: leftPolaroidY, rotate: leftPolaroidRotate }
+                parallaxEnabled
+                  ? { y: leftPolaroidY, rotate: leftPolaroidRotate }
+                  : undefined
               }
-              className="hidden sm:block absolute -left-12 lg:-left-16 top-6 w-24 lg:w-28 bg-white p-2 pb-3.5 border border-[#E2D7C6] shadow-md z-0 pointer-events-none will-change-transform"
+              className="hidden sm:block absolute -left-12 lg:-left-16 top-6 w-24 lg:w-28 bg-white p-2 pb-3.5 border border-[#E2D7C6] shadow-md z-0 pointer-events-none"
             >
               <div
                 className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-6 h-2.5 -rotate-3"
@@ -203,11 +192,11 @@ export function HighlightReel() {
             <motion.div
               aria-hidden="true"
               style={
-                prefersReducedMotion
-                  ? undefined
-                  : { y: rightPolaroidY, rotate: rightPolaroidRotate }
+                parallaxEnabled
+                  ? { y: rightPolaroidY, rotate: rightPolaroidRotate }
+                  : undefined
               }
-              className="hidden sm:block absolute -right-12 lg:-right-14 top-1/3 w-24 lg:w-28 bg-white p-2 pb-3.5 border border-[#E2D7C6] shadow-md z-0 pointer-events-none will-change-transform"
+              className="hidden sm:block absolute -right-12 lg:-right-14 top-1/3 w-24 lg:w-28 bg-white p-2 pb-3.5 border border-[#E2D7C6] shadow-md z-0 pointer-events-none"
             >
               <div
                 className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-6 h-2.5 -rotate-3"
@@ -224,7 +213,7 @@ export function HighlightReel() {
               centerTop="CAMP"
               centerBottom="2026"
               color="#A84B2E"
-              rotate={stampRotate}
+              rotate={parallaxEnabled ? stampRotate : undefined}
               className="hidden sm:block absolute -right-12 -bottom-8 z-20 w-24 h-24 opacity-80"
             />
 
@@ -238,12 +227,6 @@ export function HighlightReel() {
               className="relative z-10 bg-gradient-to-b from-[#2C231C] via-[#241C16] to-[#18120D] p-3.5 sm:p-4 shadow-xl transition-shadow duration-300"
               style={PAN_Y}
             >
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 pointer-events-none"
-                style={{ filter: "url(#paper-grain-light)" }}
-              />
-
               <div
                 aria-hidden="true"
                 className="absolute -left-4 top-0 bottom-0 w-3.5 flex flex-col justify-around py-2 pointer-events-none"

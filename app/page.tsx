@@ -15,8 +15,6 @@ import { ServiceCountdown } from "./components/ServiceCountdown";
 // Revalidate every 5 minutes so newly approved Dinding Kenangan notes appear without redeploying.
 export const revalidate = 300;
 
-const PAPER_GRAIN = `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>")`;
-
 function PaperTear({
   fill,
   className = "",
@@ -73,49 +71,6 @@ export default function Page() {
       <a href="#main-content" className="skip-link">
         Lewati ke konten utama
       </a>
-
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 pointer-events-none"
-        style={{
-          zIndex: 5,
-          opacity: 0.04,
-          backgroundImage: PAPER_GRAIN,
-          backgroundSize: "200px 200px",
-        }}
-      />
-
-      {/* Shared SVG grain filters referenced by cards and the dark film frame. */}
-      <svg width="0" height="0" className="absolute" aria-hidden="true">
-        <filter id="paper-grain-dark">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.85"
-            numOctaves="2"
-            stitchTiles="stitch"
-            result="noise"
-          />
-          <feColorMatrix
-            in="noise"
-            type="matrix"
-            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.03 0"
-          />
-        </filter>
-        <filter id="paper-grain-light">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.9"
-            numOctaves="2"
-            stitchTiles="stitch"
-            result="noise"
-          />
-          <feColorMatrix
-            in="noise"
-            type="matrix"
-            values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.045 0"
-          />
-        </filter>
-      </svg>
 
       <SplashScreen />
       <Navbar />

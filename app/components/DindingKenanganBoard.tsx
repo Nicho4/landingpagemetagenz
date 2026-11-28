@@ -89,7 +89,6 @@ const NoteCard = memo(function NoteCard({
 }) {
   return (
     <motion.article
-      layout={!reduceMotion}
       initial={reduceMotion ? false : { scale: 0.85, opacity: 0, y: 18, rotate: note.rotation - 6 }}
       whileInView={{ scale: 1, opacity: 1, y: 0, rotate: reduceMotion ? 0 : note.rotation }}
       viewport={{ once: true, margin: "-40px" }}
@@ -407,8 +406,7 @@ export function DindingKenanganBoard({
           backgroundSize: "cover",
           backgroundPosition: "center",
           backgroundRepeat: "no-repeat",
-          opacity: 0.1,
-          mixBlendMode: "multiply",
+          opacity: 0.085,
         }}
       />
 

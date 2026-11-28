@@ -1,14 +1,8 @@
 "use client";
 
-import { useRef } from "react";
-import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "motion/react";
+import { motion, useTransform } from "motion/react";
 import Image from "next/image";
+import { useDesktopParallax } from "@/lib/use-desktop-parallax";
 import { Fastener, type FastenerType } from "./ui/Fastener";
 import { InkUnderline } from "./ui/ScrapbookGraphics";
 
@@ -63,21 +57,15 @@ const testimonials: Testimonial[] = [
 ];
 
 export function Testimonials() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const shouldReduceMotion = useReducedMotion();
+  const {
+    sectionRef,
+    scrollYProgress,
+    enabled: parallaxEnabled,
+    prefersReducedMotion: shouldReduceMotion,
+  } = useDesktopParallax<HTMLElement>();
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"],
-  });
-  const smoothScroll = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 22,
-    restDelta: 0.001,
-  });
-
-  const topPhotoY = useTransform(smoothScroll, [0, 1], [18, -20]);
-  const bottomPhotoY = useTransform(smoothScroll, [0, 1], [-16, 18]);
+  const topPhotoY = useTransform(scrollYProgress, [0, 1], [18, -20]);
+  const bottomPhotoY = useTransform(scrollYProgress, [0, 1], [-16, 18]);
 
   const cardVariants = {
     hidden: shouldReduceMotion
@@ -119,8 +107,8 @@ export function Testimonials() {
 
           {/* Real pinned fellowship snapshot paired with testimonials */}
           <motion.div
-            style={shouldReduceMotion ? undefined : { y: topPhotoY }}
-            className="hidden md:block will-change-transform"
+            style={parallaxEnabled ? { y: topPhotoY } : undefined}
+            className="hidden md:block"
           >
             <motion.figure
               initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.92, rotate: 6 }}
@@ -176,12 +164,6 @@ export function Testimonials() {
               transition={{ type: "spring", stiffness: 120, damping: 16, delay: index * 0.14 }}
               className={`relative bg-white border border-[#E2D7C6] shadow-md p-6 md:p-8 ${item.gridClass}`}
             >
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 pointer-events-none mix-blend-multiply"
-                style={{ filter: "url(#paper-grain-dark)" }}
-              />
-
               {/* Fastener snaps onto the card one beat after the card lands */}
               <motion.div
                 aria-hidden="true"
@@ -240,8 +222,8 @@ export function Testimonials() {
 
           {/* Second real community polaroid tucked beside the bottom featured quote on desktop */}
           <motion.div
-            style={shouldReduceMotion ? undefined : { y: bottomPhotoY }}
-            className="md:col-span-2 lg:col-span-3 w-full max-w-[240px] mx-auto lg:mx-0 lg:mt-4 will-change-transform"
+            style={parallaxEnabled ? { y: bottomPhotoY } : undefined}
+            className="md:col-span-2 lg:col-span-3 w-full max-w-[240px] mx-auto lg:mx-0 lg:mt-4"
           >
             <motion.figure
               initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.92, rotate: -6 }}

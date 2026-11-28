@@ -103,7 +103,7 @@ function PhotoCard({
       tabIndex={isDuplicate ? -1 : 0}
       aria-hidden={isDuplicate || undefined}
       aria-label={isDuplicate ? undefined : `Buka foto dokumentasi MetaGenz #${photoNumber}`}
-      className={`flex-shrink-0 h-64 sm:h-72 md:h-80 bg-white border border-[#E2D7C6] shadow-md hover:shadow-xl transition-all duration-300 select-none ${photo.rotation} hover:rotate-0 hover:scale-[1.03] active:scale-[0.98] hover:z-10 relative pt-2.5 px-2.5 pb-6 text-left`}
+      className={`flex-shrink-0 h-64 sm:h-72 md:h-80 bg-white border border-[#E2D7C6] shadow-md hover:shadow-xl transition-transform duration-200 select-none ${photo.rotation} hover:rotate-0 hover:scale-[1.03] hover:z-10 relative pt-2.5 px-2.5 pb-6 text-left`}
     >
       <ScrapDecoration variant={photoNumber - 1} />
       <div className="h-full w-full overflow-hidden bg-[#EAE0D0]">
@@ -421,6 +421,7 @@ function GalleryOverlay({
 }
 
 export function MemoriesGallery({ photos }: { photos: string[] }) {
+  const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const openAllBtnRef = useRef<HTMLButtonElement>(null);
   const [setWidth, setSetWidth] = useState(0);
@@ -455,37 +456,67 @@ export function MemoriesGallery({ photos }: { photos: string[] }) {
   const dragControls = useDragControls();
   const gestureStartRef = useRef<{ x: number; y: number } | null>(null);
   const gestureDecidedRef = useRef(false);
+  const isSectionVisibleRef = useRef(false);
+  const holdPauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     userPausedRef.current = userPaused;
   }, [userPaused]);
 
+  // Pause the marquee rAF tick automatically whenever the gallery is scrolled well off-screen.
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || typeof IntersectionObserver === "undefined") {
+      isSectionVisibleRef.current = true;
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isSectionVisibleRef.current = Boolean(entries[0]?.isIntersecting);
+      },
+      { rootMargin: "250px 0px" }
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
 
-    const measure = () => {
+    let measureRaf = 0;
+    const runMeasure = () => {
+      measureRaf = 0;
       const half = track.scrollWidth / 2;
       setSetWidth((prev) => (Math.abs(prev - half) > 1 ? half : prev));
     };
 
-    measure();
-    const resizeObserver = new ResizeObserver(measure);
-    resizeObserver.observe(track);
+    const scheduleMeasure = () => {
+      if (measureRaf) return;
+      measureRaf = requestAnimationFrame(runMeasure);
+    };
 
-    const images = Array.from(track.querySelectorAll("img"));
-    images.forEach((img) => {
-      if (!img.complete) img.addEventListener("load", measure);
-    });
+    const onCaptureLoad = (e: Event) => {
+      if ((e.target as HTMLElement)?.tagName === "IMG") {
+        scheduleMeasure();
+      }
+    };
+
+    runMeasure();
+    const resizeObserver = new ResizeObserver(scheduleMeasure);
+    resizeObserver.observe(track);
+    track.addEventListener("load", onCaptureLoad, true);
 
     return () => {
+      if (measureRaf) cancelAnimationFrame(measureRaf);
       resizeObserver.disconnect();
-      images.forEach((img) => img.removeEventListener("load", measure));
+      track.removeEventListener("load", onCaptureLoad, true);
     };
   }, []);
 
-  // Stop touchmove propagation only during confirmed horizontal drag so vertical Lenis scroll stays smooth.
+  // Stop touchmove propagation only during confirmed horizontal drag so vertical page scroll stays native.
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
@@ -497,20 +528,41 @@ export function MemoriesGallery({ photos }: { photos: string[] }) {
     return () => track.removeEventListener("touchmove", stopIfDragging);
   }, []);
 
-  // Manual directional threshold beats Framer's zero-tolerance dragDirectionLock on vertical touch swipes.
+  // Delay touch hold-to-pause slightly so quick vertical touch swipes never hitch the marquee.
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
 
+    const clearHoldTimer = () => {
+      if (holdPauseTimerRef.current !== null) {
+        clearTimeout(holdPauseTimerRef.current);
+        holdPauseTimerRef.current = null;
+      }
+    };
+
     const handlePointerDown = (e: PointerEvent) => {
+      clearHoldTimer();
       gestureStartRef.current = { x: e.clientX, y: e.clientY };
       gestureDecidedRef.current = false;
+      momentumActiveRef.current = false;
+
+      if (e.pointerType === "mouse") {
+        pointerPausedRef.current = true;
+      } else {
+        holdPauseTimerRef.current = setTimeout(() => {
+          holdPauseTimerRef.current = null;
+          pointerPausedRef.current = true;
+        }, 140);
+      }
     };
 
     const handlePointerMove = (e: PointerEvent) => {
       if (gestureDecidedRef.current || !gestureStartRef.current) return;
       const absDx = Math.abs(e.clientX - gestureStartRef.current.x);
       const absDy = Math.abs(e.clientY - gestureStartRef.current.y);
+      if (absDx > 6 || absDy > 6) {
+        clearHoldTimer();
+      }
       if (absDx < DIRECTION_LOCK_THRESHOLD && absDy < DIRECTION_LOCK_THRESHOLD) return;
 
       gestureDecidedRef.current = true;
@@ -521,8 +573,12 @@ export function MemoriesGallery({ photos }: { photos: string[] }) {
     };
 
     const resetGesture = () => {
+      clearHoldTimer();
       gestureStartRef.current = null;
       gestureDecidedRef.current = false;
+      if (!isDraggingRef.current && !momentumActiveRef.current) {
+        pointerPausedRef.current = false;
+      }
     };
 
     track.addEventListener("pointerdown", handlePointerDown, { passive: true });
@@ -531,6 +587,7 @@ export function MemoriesGallery({ photos }: { photos: string[] }) {
     track.addEventListener("pointercancel", resetGesture, { passive: true });
 
     return () => {
+      clearHoldTimer();
       track.removeEventListener("pointerdown", handlePointerDown);
       track.removeEventListener("pointermove", handlePointerMove);
       track.removeEventListener("pointerup", resetGesture);
@@ -545,7 +602,9 @@ export function MemoriesGallery({ photos }: { photos: string[] }) {
   }, []);
 
   useAnimationFrame((_, delta) => {
-    if (galleryOpen || setWidth === 0 || prefersReducedMotion) return;
+    if (!isSectionVisibleRef.current || galleryOpen || setWidth === 0 || prefersReducedMotion) {
+      return;
+    }
     if (isDraggingRef.current) return;
 
     if (momentumActiveRef.current) {
@@ -600,7 +659,7 @@ export function MemoriesGallery({ photos }: { photos: string[] }) {
   };
 
   return (
-    <section className="py-16 md:py-24 bg-gradient-to-b from-[#FDFBF7] via-[#FCF9F3] to-[#F6F0E6] overflow-x-clip">
+    <section ref={sectionRef} className="py-16 md:py-24 bg-gradient-to-b from-[#FDFBF7] via-[#FCF9F3] to-[#F6F0E6] overflow-x-clip">
       <div className="container mx-auto px-5 sm:px-6 mb-10 md:mb-14 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
@@ -649,12 +708,12 @@ export function MemoriesGallery({ photos }: { photos: string[] }) {
               {userPaused ? (
                 <>
                   <Play className="w-4 h-4" aria-hidden="true" />
-                  <span>Putar Geser</span>
+                  <span>Putar Animasi</span>
                 </>
               ) : (
                 <>
                   <Pause className="w-4 h-4" aria-hidden="true" />
-                  <span>Jeda Geser</span>
+                  <span>Jeda Animasi</span>
                 </>
               )}
             </motion.button>
@@ -718,16 +777,6 @@ export function MemoriesGallery({ photos }: { photos: string[] }) {
               dragConstraints={{ left: -setWidth * 1.4, right: setWidth * 0.4 }}
               dragElastic={0.08}
               dragMomentum={false}
-              onTapStart={() => {
-                momentumActiveRef.current = false;
-                pointerPausedRef.current = true;
-              }}
-              onTap={() => {
-                pointerPausedRef.current = false;
-              }}
-              onTapCancel={() => {
-                if (!isDraggingRef.current) pointerPausedRef.current = false;
-              }}
               onDragStart={() => {
                 isDraggingRef.current = true;
                 momentumActiveRef.current = false;
@@ -754,7 +803,7 @@ export function MemoriesGallery({ photos }: { photos: string[] }) {
                   isDraggingRef.current = false;
                 }, 100);
               }}
-              className="flex gap-5 md:gap-7 w-max px-4 py-8 cursor-grab active:cursor-grabbing select-none will-change-transform"
+              className="flex gap-5 md:gap-7 w-max px-4 py-8 cursor-grab active:cursor-grabbing select-none"
             >
               {repeatedPhotos.map((photo, index) => (
                 <PhotoCard

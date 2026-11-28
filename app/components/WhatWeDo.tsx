@@ -1,14 +1,8 @@
 "use client";
 
-import { useRef } from "react";
-import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "motion/react";
+import { motion, useTransform } from "motion/react";
 import Image from "next/image";
+import { useDesktopParallax } from "@/lib/use-desktop-parallax";
 import { HandDrawnArrow, InkUnderline, PostalStamp } from "./ui/ScrapbookGraphics";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
@@ -43,22 +37,16 @@ const supportingPrograms = [
 ];
 
 export function WhatWeDo() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const {
+    sectionRef,
+    scrollYProgress,
+    enabled: parallaxEnabled,
+    prefersReducedMotion,
+  } = useDesktopParallax<HTMLElement>();
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"],
-  });
-  const smoothScroll = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 22,
-    restDelta: 0.001,
-  });
-
-  const leftCardY = useTransform(smoothScroll, [0, 1], [18, -18]);
-  const rightCardY = useTransform(smoothScroll, [0, 1], [-16, 20]);
-  const stampRotate = useTransform(smoothScroll, [0, 1], [-14, 24]);
+  const leftCardY = useTransform(scrollYProgress, [0, 1], [18, -18]);
+  const rightCardY = useTransform(scrollYProgress, [0, 1], [-16, 20]);
+  const stampRotate = useTransform(scrollYProgress, [0, 1], [-14, 24]);
 
   return (
     <section
@@ -134,7 +122,7 @@ export function WhatWeDo() {
             centerTop="SABTU"
             centerBottom="18.30"
             color="#A84B2E"
-            rotate={stampRotate}
+            rotate={parallaxEnabled ? stampRotate : undefined}
             className="hidden md:block absolute -top-9 -right-7 z-30 w-20 h-20 opacity-80"
           />
           <motion.div
@@ -206,11 +194,11 @@ export function WhatWeDo() {
             <motion.div
               key={program.index}
               style={
-                prefersReducedMotion
-                  ? undefined
-                  : { y: idx === 0 ? leftCardY : rightCardY }
+                parallaxEnabled
+                  ? { y: idx === 0 ? leftCardY : rightCardY }
+                  : undefined
               }
-              className={`will-change-transform ${program.colSpan}`}
+              className={program.colSpan}
             >
               <motion.article
                 initial={

@@ -1,16 +1,10 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "motion/react";
+import { useState, useEffect } from "react";
+import { motion, useTransform } from "motion/react";
 import { MapPin } from "lucide-react";
 import Image from "next/image";
+import { useDesktopParallax } from "@/lib/use-desktop-parallax";
 import { InkUnderline, PostalStamp } from "./ui/ScrapbookGraphics";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
@@ -46,28 +40,59 @@ function getNextServiceDiff(): TimeLeft {
 }
 
 export function ServiceCountdown() {
-  const sectionRef = useRef<HTMLElement>(null);
   const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const {
+    sectionRef,
+    scrollYProgress,
+    enabled: parallaxEnabled,
+    prefersReducedMotion,
+  } = useDesktopParallax<HTMLElement>();
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"],
-  });
-  const smoothScroll = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 22,
-    restDelta: 0.001,
-  });
-  const bgY = useTransform(smoothScroll, [0, 1], ["-8%", "8%"]);
-  const stampRotate = useTransform(smoothScroll, [0, 1], [-18, 28]);
+  const bgY = useTransform(scrollYProgress, [0, 1], ["-8%", "8%"]);
+  const stampRotate = useTransform(scrollYProgress, [0, 1], [-18, 28]);
 
+  // Run the 1s countdown interval only while the countdown section is near the viewport.
   useEffect(() => {
+    const section = sectionRef.current;
     const update = () => setTimeLeft(getNextServiceDiff());
     update();
-    const timer = setInterval(update, 1000);
-    return () => clearInterval(timer);
-  }, []);
+
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const startTicking = () => {
+      update();
+      if (timer === null) {
+        timer = setInterval(update, 1000);
+      }
+    };
+    const stopTicking = () => {
+      if (timer !== null) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    if (!section || typeof IntersectionObserver === "undefined") {
+      startTicking();
+      return stopTicking;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          startTicking();
+        } else {
+          stopTicking();
+        }
+      },
+      { rootMargin: "250px 0px" }
+    );
+    observer.observe(section);
+
+    return () => {
+      observer.disconnect();
+      stopTicking();
+    };
+  }, [sectionRef]);
 
   const units = [
     { label: "Hari", value: timeLeft ? timeLeft.days.toString().padStart(2, "0") : "--" },
@@ -83,8 +108,8 @@ export function ServiceCountdown() {
     >
       <motion.div
         aria-hidden="true"
-        style={prefersReducedMotion ? undefined : { y: bgY }}
-        className="absolute -inset-y-12 inset-x-0 z-0 will-change-transform"
+        style={parallaxEnabled ? { y: bgY } : undefined}
+        className="absolute -inset-y-12 inset-x-0 z-0"
       >
         <Image
           src="/Images/footer.webp"
@@ -111,7 +136,7 @@ export function ServiceCountdown() {
         centerTop="SABTU"
         centerBottom="18.30"
         color="#E89B7E"
-        rotate={stampRotate}
+        rotate={parallaxEnabled ? stampRotate : undefined}
         className="hidden lg:block absolute right-12 bottom-12 z-10 w-24 h-24 opacity-45"
       />
 
@@ -156,19 +181,16 @@ export function ServiceCountdown() {
             >
               <div className="flex flex-col items-center min-w-[4.5rem] sm:min-w-[5.5rem]">
                 <div className="overflow-hidden py-1">
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.span
-                      key={item.value}
-                      initial={prefersReducedMotion ? false : { y: -12, opacity: 0.25 }}
-                      animate={{ y: 0, opacity: 1 }}
-                      exit={prefersReducedMotion ? undefined : { y: 12, opacity: 0 }}
-                      transition={{ duration: 0.22, ease: "easeOut" }}
-                      className="block font-heading font-bold text-[#FDFBF7] leading-none tabular-nums"
-                      style={{ fontSize: "clamp(2.75rem, 8.5vw, 5.75rem)" }}
-                    >
-                      {item.value}
-                    </motion.span>
-                  </AnimatePresence>
+                  <motion.span
+                    key={item.value}
+                    initial={prefersReducedMotion ? false : { y: -8, opacity: 0.35 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    transition={{ duration: 0.18, ease: "easeOut" }}
+                    className="block font-heading font-bold text-[#FDFBF7] leading-none tabular-nums"
+                    style={{ fontSize: "clamp(2.75rem, 8.5vw, 5.75rem)" }}
+                  >
+                    {item.value}
+                  </motion.span>
                 </div>
 
                 <span className="mt-2 font-sans text-xs font-semibold tracking-[0.2em] uppercase text-[#D8C9B8]">

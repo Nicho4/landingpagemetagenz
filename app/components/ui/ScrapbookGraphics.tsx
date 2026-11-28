@@ -177,8 +177,8 @@ export function PostalStamp({
   return (
     <motion.div
       aria-hidden="true"
-      style={prefersReducedMotion ? undefined : { rotate }}
-      className={`pointer-events-none select-none will-change-transform ${className}`}
+      style={prefersReducedMotion || rotate === undefined ? undefined : { rotate }}
+      className={`pointer-events-none select-none ${className}`}
     >
       <svg viewBox="0 0 120 120" className="w-full h-full overflow-visible">
         <defs>

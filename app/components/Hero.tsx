@@ -1,48 +1,35 @@
 "use client";
 
-import { useRef } from "react";
-import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "motion/react";
+import { motion, useTransform } from "motion/react";
 import Image from "next/image";
+import { useDesktopParallax } from "@/lib/use-desktop-parallax";
 import { PostalStamp } from "./ui/ScrapbookGraphics";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
 export function Hero() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const {
+    sectionRef,
+    scrollYProgress,
+    enabled: parallaxEnabled,
+    prefersReducedMotion,
+  } = useDesktopParallax<HTMLElement>(["start start", "end start"]);
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start start", "end start"],
-  });
-
-  const smoothScroll = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 22,
-    restDelta: 0.001,
-  });
-
-  const bgY = useTransform(smoothScroll, [0, 1], ["0%", "18%"]);
-  const bgScale = useTransform(smoothScroll, [0, 1], [1, 1.09]);
-  const contentY = useTransform(smoothScroll, [0, 1], [0, -40]);
-  const contentOpacity = useTransform(smoothScroll, [0, 0.85], [1, 0.25]);
+  const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "18%"]);
+  const bgScale = useTransform(scrollYProgress, [0, 1], [1, 1.09]);
+  const contentY = useTransform(scrollYProgress, [0, 1], [0, -40]);
+  const contentOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0.25]);
 
   // Outer-margin polaroid snapshots & stamp float smoothly outward as the visitor scrolls.
-  const leftCardY = useTransform(smoothScroll, [0, 1], [0, -90]);
-  const leftCardX = useTransform(smoothScroll, [0, 1], [0, -34]);
-  const leftCardRotate = useTransform(smoothScroll, [0, 1], [-7, -14]);
+  const leftCardY = useTransform(scrollYProgress, [0, 1], [0, -90]);
+  const leftCardX = useTransform(scrollYProgress, [0, 1], [0, -34]);
+  const leftCardRotate = useTransform(scrollYProgress, [0, 1], [-7, -14]);
 
-  const rightCardY = useTransform(smoothScroll, [0, 1], [0, -65]);
-  const rightCardX = useTransform(smoothScroll, [0, 1], [0, 34]);
-  const rightCardRotate = useTransform(smoothScroll, [0, 1], [6, 13]);
+  const rightCardY = useTransform(scrollYProgress, [0, 1], [0, -65]);
+  const rightCardX = useTransform(scrollYProgress, [0, 1], [0, 34]);
+  const rightCardRotate = useTransform(scrollYProgress, [0, 1], [6, 13]);
 
-  const stampRotate = useTransform(smoothScroll, [0, 1], [-12, 32]);
+  const stampRotate = useTransform(scrollYProgress, [0, 1], [-12, 32]);
 
   return (
     <section
@@ -51,8 +38,8 @@ export function Hero() {
     >
       <motion.div
         aria-hidden="true"
-        style={prefersReducedMotion ? undefined : { y: bgY, scale: bgScale }}
-        className="absolute inset-0 z-0 will-change-transform"
+        style={parallaxEnabled ? { y: bgY, scale: bgScale } : undefined}
+        className="absolute inset-0 z-0"
       >
         <Image
           src="/Images/hero.webp"
@@ -81,11 +68,11 @@ export function Hero() {
       <motion.div
         aria-hidden="true"
         style={
-          prefersReducedMotion
-            ? { rotate: -7 }
-            : { y: leftCardY, x: leftCardX, rotate: leftCardRotate }
+          parallaxEnabled
+            ? { y: leftCardY, x: leftCardX, rotate: leftCardRotate }
+            : { rotate: -7 }
         }
-        className="hidden xl:block absolute left-8 2xl:left-14 bottom-20 z-10 w-40 pointer-events-none will-change-transform"
+        className="hidden xl:block absolute left-8 2xl:left-14 bottom-20 z-10 w-40 pointer-events-none"
       >
         <motion.figure
           initial={prefersReducedMotion ? false : { opacity: 0, y: 24, scale: 0.9 }}
@@ -112,11 +99,11 @@ export function Hero() {
       <motion.div
         aria-hidden="true"
         style={
-          prefersReducedMotion
-            ? { rotate: 6 }
-            : { y: rightCardY, x: rightCardX, rotate: rightCardRotate }
+          parallaxEnabled
+            ? { y: rightCardY, x: rightCardX, rotate: rightCardRotate }
+            : { rotate: 6 }
         }
-        className="hidden xl:block absolute right-8 2xl:right-14 top-28 z-10 w-40 pointer-events-none will-change-transform"
+        className="hidden xl:block absolute right-8 2xl:right-14 top-28 z-10 w-40 pointer-events-none"
       >
         <motion.figure
           initial={prefersReducedMotion ? false : { opacity: 0, y: 20, scale: 0.9 }}
@@ -145,13 +132,13 @@ export function Hero() {
         centerTop="SABTU"
         centerBottom="18.30"
         color="#E89B7E"
-        rotate={stampRotate}
+        rotate={parallaxEnabled ? stampRotate : undefined}
         className="hidden xl:block absolute right-12 2xl:right-20 bottom-20 z-10 w-24 h-24 opacity-60"
       />
 
       <motion.div
-        style={prefersReducedMotion ? undefined : { y: contentY, opacity: contentOpacity }}
-        className="relative z-10 container mx-auto px-5 sm:px-6 text-center flex flex-col items-center will-change-transform"
+        style={parallaxEnabled ? { y: contentY, opacity: contentOpacity } : undefined}
+        className="relative z-10 container mx-auto px-5 sm:px-6 text-center flex flex-col items-center"
       >
         <h1 className="font-heading text-[clamp(2.6rem,7vw,5.4rem)] font-bold text-[#FDFBF7] tracking-tight mb-6 max-w-4xl leading-[1.06]">
           <motion.span

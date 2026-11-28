@@ -94,7 +94,7 @@ export function BackgroundMusicProvider({ children }: { children: ReactNode }) {
     const audio = audioRef.current;
     if (!audio || isAdminRoute) return;
 
-    const events: Array<keyof WindowEventMap> = ["pointerdown", "keydown", "scroll"];
+    const events: Array<keyof WindowEventMap> = ["pointerdown", "keydown"];
 
     const tryStartOnFirstInteraction = (event: Event) => {
       // Skip if the first interaction hit the toggle button so its own onClick handles playback.

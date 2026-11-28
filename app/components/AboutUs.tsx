@@ -1,16 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
   useTransform,
   type TargetAndTransition,
   type Transition,
 } from "motion/react";
 import Image from "next/image";
+import { useDesktopParallax } from "@/lib/use-desktop-parallax";
 import { InkUnderline, PostalStamp } from "./ui/ScrapbookGraphics";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
@@ -25,25 +23,18 @@ const photoHover: TargetAndTransition = {
 };
 
 export function AboutUs() {
-  const sectionRef = useRef<HTMLElement>(null);
   const [hoveredPhoto, setHoveredPhoto] = useState<number | null>(null);
-  const prefersReducedMotion = useReducedMotion();
-
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"],
-  });
-
-  const smoothScroll = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 22,
-    restDelta: 0.001,
-  });
+  const {
+    sectionRef,
+    scrollYProgress,
+    enabled: parallaxEnabled,
+    prefersReducedMotion,
+  } = useDesktopParallax<HTMLElement>();
 
   // Gentle opposite scroll parallax between the left and right photo columns so photos stay tight and never collide.
-  const leftColY = useTransform(smoothScroll, [0, 1], [-10, 10]);
-  const rightColY = useTransform(smoothScroll, [0, 1], [10, -10]);
-  const stampRotate = useTransform(smoothScroll, [0, 1], [-18, 28]);
+  const leftColY = useTransform(scrollYProgress, [0, 1], [-10, 10]);
+  const rightColY = useTransform(scrollYProgress, [0, 1], [10, -10]);
+  const stampRotate = useTransform(scrollYProgress, [0, 1], [-18, 28]);
 
   return (
     <section
@@ -125,8 +116,8 @@ export function AboutUs() {
             <div className="grid grid-cols-[1.06fr_0.94fr] gap-0 items-start">
               {/* Left column: primary community photo shifted slightly lower + rotating postal stamp below */}
               <motion.div
-                style={prefersReducedMotion ? undefined : { y: leftColY }}
-                className={`flex flex-col items-start gap-3 sm:gap-5 pt-6 sm:pt-10 lg:pt-12 will-change-transform ${
+                style={parallaxEnabled ? { y: leftColY } : undefined}
+                className={`flex flex-col items-start gap-3 sm:gap-5 pt-6 sm:pt-10 lg:pt-12 ${
                   hoveredPhoto === 1 ? "relative z-40" : "relative z-10"
                 }`}
               >
@@ -170,7 +161,7 @@ export function AboutUs() {
                     centerTop="EST."
                     centerBottom="2021"
                     color="#A84B2E"
-                    rotate={stampRotate}
+                    rotate={parallaxEnabled ? stampRotate : undefined}
                     className="w-20 h-20 sm:w-24 sm:h-24 opacity-80"
                   />
                 </div>
@@ -178,8 +169,8 @@ export function AboutUs() {
 
               {/* Right column: gently tucked inward so white polaroid borders kiss/overlap slightly without covering faces */}
               <motion.div
-                style={prefersReducedMotion ? undefined : { y: rightColY }}
-                className={`flex flex-col -ml-3 sm:-ml-4 will-change-transform ${
+                style={parallaxEnabled ? { y: rightColY } : undefined}
+                className={`flex flex-col -ml-3 sm:-ml-4 ${
                   hoveredPhoto === 2 || hoveredPhoto === 3 ? "relative z-40" : "relative z-20"
                 }`}
               >

@@ -1,14 +1,8 @@
 "use client";
 
-import { useRef } from "react";
-import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "motion/react";
+import { motion, useTransform } from "motion/react";
 import Image from "next/image";
+import { useDesktopParallax } from "@/lib/use-desktop-parallax";
 import { Fastener, type FastenerType } from "./ui/Fastener";
 import { InkUnderline, PostalStamp } from "./ui/ScrapbookGraphics";
 
@@ -62,24 +56,18 @@ const visions: Vision[] = [
 ];
 
 export function Connect() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const shouldReduceMotion = useReducedMotion();
-
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"],
-  });
-  const smoothScroll = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 22,
-    restDelta: 0.001,
-  });
+  const {
+    sectionRef,
+    scrollYProgress,
+    enabled: parallaxEnabled,
+    prefersReducedMotion: shouldReduceMotion,
+  } = useDesktopParallax<HTMLElement>();
 
   // Secondary tucked photo fans out smoothly behind the Pengurus portrait as you scroll.
-  const tuckedPhotoRotate = useTransform(smoothScroll, [0, 1], [3, 9]);
-  const tuckedPhotoX = useTransform(smoothScroll, [0, 1], [10, 26]);
-  const tuckedPhotoY = useTransform(smoothScroll, [0, 1], [18, -14]);
-  const stampRotate = useTransform(smoothScroll, [0, 1], [-16, 28]);
+  const tuckedPhotoRotate = useTransform(scrollYProgress, [0, 1], [3, 9]);
+  const tuckedPhotoX = useTransform(scrollYProgress, [0, 1], [10, 26]);
+  const tuckedPhotoY = useTransform(scrollYProgress, [0, 1], [18, -14]);
+  const stampRotate = useTransform(scrollYProgress, [0, 1], [-16, 28]);
 
   const cardHidden = shouldReduceMotion
     ? { opacity: 0 }
@@ -106,11 +94,11 @@ export function Connect() {
             <motion.div
               aria-hidden="true"
               style={
-                shouldReduceMotion
-                  ? { rotate: 5 }
-                  : { rotate: tuckedPhotoRotate, x: tuckedPhotoX, y: tuckedPhotoY }
+                parallaxEnabled
+                  ? { rotate: tuckedPhotoRotate, x: tuckedPhotoX, y: tuckedPhotoY }
+                  : { rotate: 5 }
               }
-              className="hidden sm:block absolute -right-4 top-8 w-[84%] bg-[#FDFBF7] border border-[#E2D7C6] p-3 pb-7 shadow-md z-0 pointer-events-none will-change-transform"
+              className="hidden sm:block absolute -right-4 top-8 w-[84%] bg-[#FDFBF7] border border-[#E2D7C6] p-3 pb-7 shadow-md z-0 pointer-events-none"
             >
               <div className="relative aspect-[4/5] overflow-hidden bg-[#EAE0D0]">
                 <Image
@@ -131,7 +119,7 @@ export function Connect() {
               centerTop="2026"
               centerBottom="2028"
               color="#A84B2E"
-              rotate={stampRotate}
+              rotate={parallaxEnabled ? stampRotate : undefined}
               className="hidden sm:block absolute -left-7 -bottom-7 z-30 w-24 h-24 opacity-80"
             />
 
@@ -147,12 +135,6 @@ export function Connect() {
               }
               className="relative z-10 bg-white border border-[#E2D7C6] p-3 pb-6 md:p-4 md:pb-7 shadow-lg"
             >
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 pointer-events-none mix-blend-multiply"
-                style={{ filter: "url(#paper-grain-dark)" }}
-              />
-
               <motion.div
                 aria-hidden="true"
                 initial={fastenerHidden}
@@ -234,12 +216,6 @@ export function Connect() {
                   }
                   className={`relative bg-white border border-[#E2D7C6] shadow-sm p-5 md:p-6 ${item.offsetClass}`}
                 >
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0 pointer-events-none mix-blend-multiply"
-                    style={{ filter: "url(#paper-grain-dark)" }}
-                  />
-
                   <motion.div
                     aria-hidden="true"
                     className={`absolute z-20 ${item.fastenerClass}`}

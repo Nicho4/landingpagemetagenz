@@ -8,7 +8,6 @@ import {
   useMotionValue,
   useReducedMotion,
   useScroll,
-  useSpring,
 } from "motion/react";
 import { useBackgroundMusic } from "./BackgroundMusicContext";
 
@@ -32,11 +31,6 @@ export function Navbar() {
   const prefersReducedMotion = useReducedMotion();
 
   const { scrollYProgress } = useScroll();
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 180,
-    damping: 28,
-    restDelta: 0.001,
-  });
 
   const [showHint, setShowHint] = useState(false);
   const hasShownHintRef = useRef(false);
@@ -86,7 +80,7 @@ export function Navbar() {
       transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
       className={`fixed top-0 left-0 w-full z-50 transition-colors duration-300 ${
         scrolled
-          ? "bg-[#FDFBF7]/95 backdrop-blur-sm border-b border-[#E2D7C6] shadow-xs"
+          ? "bg-[#FDFBF7]/98 border-b border-[#E2D7C6] shadow-xs"
           : "bg-gradient-to-b from-[#140E0A]/75 to-transparent"
       }`}
     >
@@ -206,11 +200,11 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Live reading progress indicator synced with page scroll */}
+      {/* Live reading progress indicator synced directly with scroll for compositor-friendly updates */}
       {!prefersReducedMotion && (
         <motion.div
           aria-hidden="true"
-          style={{ scaleX: smoothProgress }}
+          style={{ scaleX: scrollYProgress }}
           className="h-[2px] w-full bg-gradient-to-r from-[#D97757] via-[#A84B2E] to-[#8E3D24] origin-left"
         />
       )}

@@ -1,14 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
-import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "motion/react";
+import { useState } from "react";
+import { motion, useTransform } from "motion/react";
 import Image from "next/image";
+import { useDesktopParallax } from "@/lib/use-desktop-parallax";
 import { EditorialTicket, InkUnderline } from "./ui/ScrapbookGraphics";
 
 const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
@@ -47,21 +42,15 @@ const faqs = [
 ];
 
 export function FaqSection() {
-  const sectionRef = useRef<HTMLElement>(null);
   const [openIndex, setOpenIndex] = useState<number | null>(0);
-  const prefersReducedMotion = useReducedMotion();
+  const {
+    sectionRef,
+    scrollYProgress,
+    enabled: parallaxEnabled,
+    prefersReducedMotion,
+  } = useDesktopParallax<HTMLElement>();
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"],
-  });
-  const smoothScroll = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 22,
-    restDelta: 0.001,
-  });
-
-  const polaroidY = useTransform(smoothScroll, [0, 1], [14, -14]);
+  const polaroidY = useTransform(scrollYProgress, [0, 1], [14, -14]);
 
   return (
     <section
@@ -94,8 +83,8 @@ export function FaqSection() {
 
             {/* Real pinned MetaGenz snapshot + perforated service pass ticket */}
             <motion.div
-              style={prefersReducedMotion ? undefined : { y: polaroidY }}
-              className="max-w-[260px] will-change-transform"
+              style={parallaxEnabled ? { y: polaroidY } : undefined}
+              className="max-w-[260px]"
             >
               <motion.figure
                 initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94, rotate: -4 }}

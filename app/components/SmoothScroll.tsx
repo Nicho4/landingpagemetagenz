@@ -17,8 +17,8 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
         duration: 1.1,
         easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
         smoothWheel: true,
-        syncTouch: true,
-        touchMultiplier: 1.4,
+        // Keep mobile touch scrolling on the browser's native compositor thread instead of hijacking swipes via JS.
+        syncTouch: false,
       }}
     >
       {children}

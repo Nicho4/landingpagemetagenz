@@ -1,13 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-} from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, useScroll } from "motion/react";
 import { Maximize2, X } from "lucide-react";
 import Image from "next/image";
 import { InkCrossEmblem, InkUnderline } from "./ui/ScrapbookGraphics";
@@ -211,11 +205,6 @@ export function OurJourney() {
     target: timelineRef,
     offset: ["start 75%", "end 70%"],
   });
-  const spineProgress = useSpring(scrollYProgress, {
-    stiffness: 120,
-    damping: 26,
-    restDelta: 0.001,
-  });
 
   const handleOpen = (index: number) => {
     lastOpenedIndexRef.current = index;
@@ -265,7 +254,7 @@ export function OurJourney() {
             {/* Live terracotta ink spine drawn downward as the visitor scrolls */}
             {!prefersReducedMotion && (
               <motion.div
-                style={{ scaleY: spineProgress }}
+                style={{ scaleY: scrollYProgress }}
                 className="absolute top-0 bottom-0 left-4 sm:left-6 md:left-1/2 w-[2px] md:-translate-x-1/2 bg-gradient-to-b from-[#D97757] via-[#A84B2E] to-[#7A331D] origin-top z-10"
                 aria-hidden="true"
               />

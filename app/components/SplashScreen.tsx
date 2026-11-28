@@ -25,6 +25,8 @@ export function SplashScreen() {
   const handleSkip = useCallback(() => {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
+    document.body.style.overflow = "";
+    document.documentElement.style.overflow = "";
     setStep(2);
 
     const reduced =
@@ -34,8 +36,6 @@ export function SplashScreen() {
 
     const tDone = setTimeout(() => {
       setStep(3);
-      document.body.style.overflow = "";
-      document.documentElement.style.overflow = "";
       markSeen();
     }, exitDuration);
 
@@ -69,11 +69,13 @@ export function SplashScreen() {
     const removeAt = reduced ? 3350 : 6950;
 
     const t1 = setTimeout(() => setStep(1), showDelay);
-    const t2 = setTimeout(() => setStep(2), exitStart);
-    const t3 = setTimeout(() => {
-      setStep(3);
+    const t2 = setTimeout(() => {
       document.body.style.overflow = "";
       document.documentElement.style.overflow = "";
+      setStep(2);
+    }, exitStart);
+    const t3 = setTimeout(() => {
+      setStep(3);
       markSeen();
     }, removeAt);
 
