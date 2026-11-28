@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowDown } from "lucide-react";
 import {
   motion,
   useTransform,
@@ -97,18 +98,30 @@ export function AboutUs() {
             >
               <motion.a
                 href="#program"
-                whileHover={prefersReducedMotion ? undefined : { y: -2 }}
-                whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
-                className="inline-flex items-center min-h-11 px-5 py-2.5 rounded-md border border-[#6B6055]/45 text-[#1C1917] font-sans text-sm font-semibold hover:bg-[#F6F0E6] active:bg-[#EAE0D0] transition-colors"
+                whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.01 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                className="group inline-flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-md border border-[#6B6055]/45 text-[#1C1917] font-sans text-sm font-semibold hover:bg-[#F6F0E6] active:bg-[#EAE0D0] transition-colors"
               >
-                Lihat kegiatan mingguan
+                <span>Lihat kegiatan mingguan</span>
+                <ArrowDown
+                  className="w-4 h-4 text-[#A84B2E] transition-transform duration-300 group-hover:translate-y-0.5"
+                  aria-hidden="true"
+                />
               </motion.a>
-              <a
+              <motion.a
                 href="#faq"
-                className="inline-flex items-center min-h-11 px-4 py-2.5 font-sans text-sm font-semibold text-[#A84B2E] underline underline-offset-4 hover:text-[#8E3D24] transition-colors"
+                whileHover={prefersReducedMotion ? undefined : { y: -1 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+                transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                className="group inline-flex items-center gap-1.5 min-h-11 px-4 py-2.5 font-sans text-sm font-semibold text-[#A84B2E] underline underline-offset-4 hover:text-[#8E3D24] transition-colors"
               >
-                Baru pertama kali datang?
-              </a>
+                <span>Baru pertama kali datang?</span>
+                <ArrowDown
+                  className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-y-0.5"
+                  aria-hidden="true"
+                />
+              </motion.a>
             </motion.div>
           </div>
 

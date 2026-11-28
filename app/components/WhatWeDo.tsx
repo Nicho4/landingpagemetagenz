@@ -170,19 +170,10 @@ export function WhatWeDo() {
                 </p>
               </div>
 
-              <div className="pt-5 border-t border-[#E2D7C6] flex flex-col gap-3">
+              <div className="pt-5 border-t border-[#E2D7C6]">
                 <p className="font-hand text-[#5C5044] text-lg">
                   Setiap Sabtu, 18.30 WIB (opengate 18.00)
                 </p>
-                <motion.a
-                  href="#countdown"
-                  whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.02 }}
-                  whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
-                  transition={{ type: "spring", stiffness: 400, damping: 20 }}
-                  className="inline-flex items-center justify-center self-start min-h-11 px-5 py-2.5 rounded-md bg-gradient-to-r from-[#B05032] to-[#943E24] text-[#FDFBF7] font-sans text-sm font-semibold shadow-xs hover:from-[#9C4428] hover:to-[#7F341D] active:from-[#7A331D] active:to-[#7A331D] transition-colors"
-                >
-                  Lihat jadwal &amp; lokasi
-                </motion.a>
               </div>
             </div>
           </div>
