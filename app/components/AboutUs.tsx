@@ -1,141 +1,263 @@
 "use client";
 
-import { motion, type Transition, type TargetAndTransition } from "motion/react";
+import { useRef, useState } from "react";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type TargetAndTransition,
+  type Transition,
+} from "motion/react";
 import Image from "next/image";
+import { InkUnderline, PostalStamp } from "./ui/ScrapbookGraphics";
 
-const hoverTransition: Transition = { type: "spring", stiffness: 300, damping: 18 };
-const tapTransition: Transition = { type: "spring", stiffness: 400, damping: 20 };
+const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
+const hoverTransition: Transition = { type: "spring", stiffness: 280, damping: 20 };
 
-const photoInteraction: { whileHover: TargetAndTransition; whileTap: TargetAndTransition } = {
-  whileHover: {
-    scale: 1.07,
-    rotate: 0,
-    y: -10,
-    zIndex: 50,
-    boxShadow: "0 25px 45px -10px rgba(45, 55, 72, 0.35)",
-    transition: hoverTransition,
-  },
-  whileTap: {
-    scale: 0.95,
-    rotate: 0,
-    transition: tapTransition,
-  },
+const photoHover: TargetAndTransition = {
+  scale: 1.04,
+  rotate: 0,
+  y: -6,
+  boxShadow: "0 24px 40px -12px rgba(28, 25, 23, 0.28)",
+  transition: hoverTransition,
 };
 
 export function AboutUs() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const [hoveredPhoto, setHoveredPhoto] = useState<number | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 110,
+    damping: 22,
+    restDelta: 0.001,
+  });
+
+  // Gentle opposite scroll parallax between the left and right photo columns so photos stay tight and never collide.
+  const leftColY = useTransform(smoothScroll, [0, 1], [-10, 10]);
+  const rightColY = useTransform(smoothScroll, [0, 1], [10, -10]);
+  const stampRotate = useTransform(smoothScroll, [0, 1], [-18, 28]);
+
   return (
-    <section className="py-16 md:py-24 lg:py-32 bg-[#FDFBF7] text-[#2D3748] overflow-hidden">
-      <div className="container mx-auto px-6">
-        <div className="flex flex-col-reverse lg:grid lg:grid-cols-2 gap-12 lg:gap-24 items-center">
-
-          {/* Photo Cluster — scrapbook style, no blobs */}
-          <div className="relative isolate h-[400px] sm:h-[500px] lg:h-[600px] w-full max-w-md mx-auto lg:max-w-none mt-8 lg:mt-0">
-
-            {/* Main photo — tilted, white border like a print */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.9 }}
-              {...photoInteraction}
-              className="absolute top-0 left-0 w-[60%] lg:w-[56%] bg-white p-3 pb-3 shadow-lg -rotate-3 z-0 cursor-pointer touch-manipulation"
+    <section
+      ref={sectionRef}
+      className="py-16 md:py-24 lg:py-28 bg-gradient-to-b from-[#FDFBF7] via-[#FBF7F0] to-[#F6F0E6] text-[#3D352E] overflow-x-clip"
+    >
+      <div className="container mx-auto px-5 sm:px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+          {/* Text content leads on mobile so readers get context before the collage. */}
+          <div className="order-1 lg:order-2 lg:col-span-6 flex flex-col justify-center">
+            <motion.p
+              initial={prefersReducedMotion ? false : { opacity: 0, x: -14 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, margin: "-60px" }}
+              transition={{ duration: 0.55, ease: EASE_EDITORIAL }}
+              className="font-hand text-[#A84B2E] text-2xl mb-2 tracking-wide"
             >
-              {/* Washi tape strip across top corner */}
-              <div className="absolute -top-2.5 left-6 w-14 h-5 bg-[#D97757]/30 rotate-[-3deg] z-10" />
-              <div className="overflow-hidden">
-                <Image
-                  src="/Images/aboutus1.webp"
-                  alt="Youth gathering"
-                  width={500}
-                  height={625}
-                  sizes="(min-width: 1024px) 28vw, 55vw"
-                  className="w-full h-auto block"
-                />
-              </div>
+              Siapa MetaGenz?
+            </motion.p>
+
+            <motion.h2
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-60px" }}
+              transition={{ duration: 0.65, delay: 0.08, ease: EASE_EDITORIAL }}
+              className="font-heading text-[clamp(2rem,4.5vw,3.25rem)] font-bold text-[#1C1917] leading-[1.12] mb-6"
+            >
+              Bukan Sekadar{" "}
+              <span className="relative italic font-normal inline-block">
+                Rutinitas.
+                <InkUnderline className="absolute left-0 -bottom-2 w-full h-3" delay={0.32} />
+              </span>
+            </motion.h2>
+
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-60px" }}
+              transition={{ duration: 0.65, delay: 0.16, ease: EASE_EDITORIAL }}
+              className="space-y-4 text-[#3D352E] font-sans text-base md:text-lg leading-relaxed"
+            >
+              <p>
+                <strong className="font-semibold text-[#1C1917]">MetaGenz</strong> adalah komunitas youth dari{" "}
+                <strong className="font-semibold text-[#1C1917]">GBT Bukit Carmel, Surabaya</strong>, yang berkumpul setiap Sabtu pukul 18.30 WIB di Jl. Kupang Jaya No.102, Simomulyo. Kami percaya datang ke gereja tidak harus terasa kaku atau membosankan.
+              </p>
+              <p>
+                Di sini, kita membicarakan hal-hal nyata yang dihadapi Gen Z setiap hari: quarter-life crisis, kesehatan mental, relasi, hingga cara menemukan tujuan hidup yang sejalan dengan firman Tuhan.
+              </p>
+              <p>
+                <em className="font-serif text-[#1C1917]">No judgment, just love.</em> Ini rumah buat kamu yang sedang mencari jawaban, atau sekadar butuh tempat bertumbuh bersama teman yang peduli.
+              </p>
             </motion.div>
 
-            {/* Third photo — small accent, tucked over the main photo's corner */}
             <motion.div
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.9, delay: 0.15 }}
-              {...photoInteraction}
-              className="absolute top-[2%] right-0 w-[42%] lg:w-[38%] bg-white p-2.5 pb-2.5 shadow-lg rotate-6 z-20 cursor-pointer touch-manipulation"
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-40px" }}
+              transition={{ duration: 0.55, delay: 0.24, ease: EASE_EDITORIAL }}
+              className="mt-7 flex flex-wrap gap-3"
             >
-              {/* Washi tape strip */}
-              <div className="absolute -top-2 right-5 w-12 h-5 bg-[#8C7B6B]/30 rotate-[4deg] z-10" />
-              <div className="overflow-hidden">
-                <Image
-                  src="/Images/aboutus3.webp"
-                  alt="Serving together"
-                  width={500}
-                  height={625}
-                  sizes="(min-width: 1024px) 19vw, 40vw"
-                  className="w-full h-auto block"
-                />
-              </div>
+              <motion.a
+                href="#program"
+                whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
+                className="inline-flex items-center min-h-11 px-5 py-2.5 rounded-md border border-[#6B6055]/45 text-[#1C1917] font-sans text-sm font-semibold hover:bg-[#F6F0E6] active:bg-[#EAE0D0] transition-colors"
+              >
+                Lihat kegiatan mingguan
+              </motion.a>
+              <a
+                href="#faq"
+                className="inline-flex items-center min-h-11 px-4 py-2.5 font-sans text-sm font-semibold text-[#A84B2E] underline underline-offset-4 hover:text-[#8E3D24] transition-colors"
+              >
+                Baru pertama kali datang?
+              </a>
             </motion.div>
-
-            {/* Second photo — offset, opposite tilt */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.9, delay: 0.3 }}
-              {...photoInteraction}
-              className="absolute bottom-0 right-[6%] w-[54%] lg:w-[50%] bg-white p-3 pb-3 shadow-lg rotate-2 z-10 cursor-pointer touch-manipulation"
-            >
-              {/* Pin dot at top center */}
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-4 h-4 bg-[#4A4238] rounded-full shadow z-10" />
-              <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-2 h-2 bg-[#8C7B6B] rounded-full z-10" />
-              <div className="overflow-hidden">
-                <Image
-                  src="/Images/aboutus2.webp"
-                  alt="Friends laughing"
-                  width={500}
-                  height={625}
-                  sizes="(min-width: 1024px) 25vw, 50vw"
-                  className="w-full h-auto block"
-                />
-              </div>
-              <p className="font-hand text-[#6B6055] text-sm mt-2 text-center">bareng terus ✦</p>
-            </motion.div>
-
           </div>
 
-          {/* Text Content */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-            className="flex flex-col justify-center"
-          >
-            <p className="font-hand text-[#D97757] text-xl md:text-2xl mb-3 tracking-wide">
-              Siapa MetaGenz?
-            </p>
+          <div className="order-2 lg:order-1 lg:col-span-6 w-full max-w-lg mx-auto lg:max-w-none">
+            <div className="grid grid-cols-[1.06fr_0.94fr] gap-0 items-start">
+              {/* Left column: primary community photo shifted slightly lower + rotating postal stamp below */}
+              <motion.div
+                style={prefersReducedMotion ? undefined : { y: leftColY }}
+                className={`flex flex-col items-start gap-3 sm:gap-5 pt-6 sm:pt-10 lg:pt-12 will-change-transform ${
+                  hoveredPhoto === 1 ? "relative z-40" : "relative z-10"
+                }`}
+              >
+                <div
+                  onMouseEnter={() => setHoveredPhoto(1)}
+                  onMouseLeave={() => setHoveredPhoto((cur) => (cur === 1 ? null : cur))}
+                  className="w-full"
+                >
+                  <motion.figure
+                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.92, rotate: -5 }}
+                    whileInView={{ opacity: 1, scale: 1, rotate: -2.5 }}
+                    viewport={{ once: true, margin: "-60px" }}
+                    transition={{ type: "spring", stiffness: 130, damping: 18 }}
+                    whileHover={prefersReducedMotion ? undefined : photoHover}
+                    className="relative bg-white p-2 sm:p-2.5 shadow-md border border-[#E2D7C6]/80"
+                  >
+                    <motion.div
+                      aria-hidden="true"
+                      initial={prefersReducedMotion ? false : { scaleY: 0, opacity: 0 }}
+                      whileInView={{ scaleY: 1, opacity: 1 }}
+                      viewport={{ once: true }}
+                      transition={{ duration: 0.35, delay: 0.32 }}
+                      className="absolute -top-2.5 left-5 w-12 sm:w-14 h-4 sm:h-5 bg-[#D97757]/40 -rotate-3 z-10 origin-top"
+                    />
+                    <div className="overflow-hidden">
+                      <Image
+                        src="/Images/aboutus1.webp"
+                        alt="Kebersamaan ibadah pemuda MetaGenz GBT Bukit Carmel Surabaya"
+                        width={500}
+                        height={625}
+                        sizes="(min-width: 1024px) 26vw, 52vw"
+                        className="w-full h-auto block"
+                      />
+                    </div>
+                  </motion.figure>
+                </div>
 
-            <h2 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1A202C] leading-tight mb-5">
-              Bukan Sekadar <br />
-              <span className="italic font-normal">Rutinitas.</span>
-            </h2>
+                <div className="pl-3 sm:pl-6">
+                  <PostalStamp
+                    text="YOUTH MINISTRY · GBT BUKIT CARMEL · SBY · "
+                    centerTop="EST."
+                    centerBottom="2021"
+                    color="#A84B2E"
+                    rotate={stampRotate}
+                    className="w-20 h-20 sm:w-24 sm:h-24 opacity-80"
+                  />
+                </div>
+              </motion.div>
 
-            <div className="space-y-4 text-[#4A5568] font-sans text-base md:text-lg leading-relaxed">
-              <p>
-                MetaGenz adalah youth ministry dari{" "}
-                <span className="font-semibold text-[#2D3748]">GBT Bukit Carmel, Surabaya</span>.
-                Kita percaya kalau ke gereja itu nggak harus kaku dan membosankan.
-              </p>
-              <p>
-                Di sini, kita ngobrolin hal-hal <em>real</em> yang dihadapi Gen Z setiap harinya dari quarter-life crisis, mental health, hubungan, sampai gimana nemuin <em>purpose</em> hidup yang sejalan sama firman Tuhan.
-              </p>
-              <p>
-                <em>No judgment, just love.</em> Kita adalah rumah buat kamu yang lagi cari jawaban, atau sekadar cari tempat untuk bersandar.
-              </p>
+              {/* Right column: gently tucked inward so white polaroid borders kiss/overlap slightly without covering faces */}
+              <motion.div
+                style={prefersReducedMotion ? undefined : { y: rightColY }}
+                className={`flex flex-col -ml-3 sm:-ml-4 will-change-transform ${
+                  hoveredPhoto === 2 || hoveredPhoto === 3 ? "relative z-40" : "relative z-20"
+                }`}
+              >
+                <div
+                  onMouseEnter={() => setHoveredPhoto(2)}
+                  onMouseLeave={() => setHoveredPhoto((cur) => (cur === 2 ? null : cur))}
+                  className={hoveredPhoto === 2 ? "relative z-40" : "relative z-10"}
+                >
+                  <motion.figure
+                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9, rotate: 6 }}
+                    whileInView={{ opacity: 1, scale: 1, rotate: 2.5 }}
+                    viewport={{ once: true, margin: "-60px" }}
+                    transition={{ type: "spring", stiffness: 130, damping: 18, delay: 0.14 }}
+                    whileHover={prefersReducedMotion ? undefined : photoHover}
+                    className="relative bg-white p-2 sm:p-2.5 shadow-md border border-[#E2D7C6]/80"
+                  >
+                    <motion.div
+                      aria-hidden="true"
+                      initial={prefersReducedMotion ? false : { scaleY: 0, opacity: 0 }}
+                      whileInView={{ scaleY: 1, opacity: 1 }}
+                      viewport={{ once: true }}
+                      transition={{ duration: 0.35, delay: 0.44 }}
+                      className="absolute -top-2 right-4 w-11 sm:w-12 h-4 sm:h-5 bg-[#B8A389]/50 rotate-4 z-10 origin-top"
+                    />
+                    <div className="overflow-hidden">
+                      <Image
+                        src="/Images/aboutus3.webp"
+                        alt="Tim pelayanan anak muda MetaGenz bekerja sama dalam ibadah"
+                        width={500}
+                        height={625}
+                        sizes="(min-width: 1024px) 22vw, 44vw"
+                        className="w-full h-auto block"
+                      />
+                    </div>
+                  </motion.figure>
+                </div>
+
+                <div
+                  onMouseEnter={() => setHoveredPhoto(3)}
+                  onMouseLeave={() => setHoveredPhoto((cur) => (cur === 3 ? null : cur))}
+                  className={`-mt-2.5 sm:-mt-4 -ml-1 sm:-ml-2 ${
+                    hoveredPhoto === 3 ? "relative z-40" : "relative z-20"
+                  }`}
+                >
+                  <motion.figure
+                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.92, rotate: -5 }}
+                    whileInView={{ opacity: 1, scale: 1, rotate: -1.5 }}
+                    viewport={{ once: true, margin: "-60px" }}
+                    transition={{ type: "spring", stiffness: 130, damping: 18, delay: 0.24 }}
+                    whileHover={prefersReducedMotion ? undefined : photoHover}
+                    className="relative bg-white p-2 sm:p-2.5 shadow-lg border border-[#E2D7C6]/80"
+                  >
+                    <motion.div
+                      aria-hidden="true"
+                      initial={prefersReducedMotion ? false : { scale: 0, y: -8 }}
+                      whileInView={{ scale: 1, y: 0 }}
+                      viewport={{ once: true }}
+                      transition={{ type: "spring", stiffness: 450, damping: 16, delay: 0.52 }}
+                      className="absolute -top-2 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-[#3D352E] rounded-full shadow z-10"
+                    />
+                    <div className="overflow-hidden">
+                      <Image
+                        src="/Images/aboutus2.webp"
+                        alt="Teman-teman komunitas MetaGenz berbincang hangat setelah ibadah"
+                        width={500}
+                        height={625}
+                        sizes="(min-width: 1024px) 22vw, 44vw"
+                        className="w-full h-auto block"
+                      />
+                    </div>
+                    <figcaption className="font-hand text-[#5C5044] text-base mt-1.5 text-center">
+                      bareng terus
+                    </figcaption>
+                  </motion.figure>
+                </div>
+              </motion.div>
             </div>
-          </motion.div>
-
+          </div>
         </div>
       </div>
     </section>

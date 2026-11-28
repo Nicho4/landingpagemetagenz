@@ -1,91 +1,36 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { Play, Camera, X } from "lucide-react";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "motion/react";
+import { Play, X } from "lucide-react";
 import Image from "next/image";
 import { useBackgroundMusic } from "./BackgroundMusicContext";
+import { PostalStamp } from "./ui/ScrapbookGraphics";
 
-// ─────────────────────────────────────────────────────────────────────────
-// EVERYTHING YOU'D WANT TO UPDATE LIVES HERE.
-// ─────────────────────────────────────────────────────────────────────────
+const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
+
 const CONFIG = {
-  // Paste the ID from the YouTube URL — e.g. from
-  // youtube.com/shorts/AlAu4V52KzE or youtube.com/watch?v=AlAu4V52KzE
-  // Upload as UNLISTED (Studio → Visibility: Unlisted) so it's not searchable
-  // but still playable here — YouTube's CDN carries the bandwidth, free.
-  // IMPORTANT: also check Studio → Details → "Show more" → Advanced settings
-  // → "Allow embedding" is turned ON. If it's off, the embed silently fails
-  // for everyone (this is a very common cause of "works for me, not for my
-  // friend" reports).
   youtubeId: "6AsZGKh5qcw",
-
-  // Leave empty to auto-use YouTube's own thumbnail for youtubeId above.
-  customThumbnail: "",
-
-  // Section header
   eyebrow: "Rewind: Youth Camp 2026",
   titleMain: "Highlight",
   titleItalic: "Reel",
-  subtitle: "Satu menit dari ribuan momen yang nggak bisa dilupakan.",
-
-  // Film-strip label under the frame
-  filmLabel: "Youth Camp 2026 · GBC MetaGenz",
-  duration: "▸ 00:47",
-
-  // Call-to-action button shown before playing
-  ctaText: "Tonton reel highlight-nya di sini",
-
-  // Small floating "photo strip" around the frame — now shown on every
-  // screen size (sized down on mobile so they don't crowd the frame).
-  // tapeColor cycles the little washi-tape corner so the props read as
-  // part of the same pinned-photo family used elsewhere on the page.
-  polaroids: [
-    {
-      src: "/Images/footer.webp",
-      caption: "God",
-      className: "-left-6 sm:-left-10 md:-left-14 lg:-left-20 top-2 sm:top-4 -rotate-[9deg]",
-      delay: 0,
-      tapeColor: "#D97757",
-    },
-    {
-      src: "/Images/aboutus1.webp",
-      caption: "Bless",
-      className: "-right-4 sm:-right-8 md:-right-12 lg:-right-16 top-1/3 rotate-[7deg]",
-      delay: 0.6,
-      tapeColor: "#A09080",
-    },
-    {
-      src: "/Images/whatwedo3.webp",
-      caption: "You",
-      className: "-left-4 sm:-left-6 md:-left-9 lg:-left-12 bottom-0 rotate-[5deg]",
-      delay: 1.2,
-      tapeColor: "#D97757",
-    },
-  ],
+  filmLabel: "Youth Camp 2026 · GBT MetaGenz",
+  duration: "00:47",
+  ctaText: "Putar Highlight Youth Camp",
 };
 
-// Derived — no need to touch these directly.
-const THUMBNAIL =
-  CONFIG.customThumbnail ||
-  (CONFIG.youtubeId ? `https://img.youtube.com/vi/${CONFIG.youtubeId}/maxresdefault.jpg` : "");
-const THUMBNAIL_FALLBACK = CONFIG.youtubeId
-  ? `https://img.youtube.com/vi/${CONFIG.youtubeId}/hqdefault.jpg`
-  : "";
-const WATCH_URL = CONFIG.youtubeId ? `https://youtu.be/${CONFIG.youtubeId}` : "";
+const THUMBNAIL = `https://img.youtube.com/vi/${CONFIG.youtubeId}/maxresdefault.jpg`;
+const THUMBNAIL_FALLBACK = `https://img.youtube.com/vi/${CONFIG.youtubeId}/hqdefault.jpg`;
+const WATCH_URL = `https://youtu.be/${CONFIG.youtubeId}`;
 
-// Any element that sits directly in the touch path of the video frame gets
-// this. Without it, a swipe that *starts* on the thumbnail/button/iframe can
-// get claimed as a horizontal-or-undecided gesture by the browser (and, once
-// the iframe is live, by YouTube's own embedded player, which listens for
-// touch to drive its scrub/seek UI). touch-action: pan-y is the standard fix:
-// it tells the browser "vertical scrolling is always allowed to start here,"
-// so a down-swipe over the video reliably scrolls the page instead of
-// getting stuck or jumping once the finger lifts. Kept as an inline style
-// (rather than only a Tailwind class) so it applies regardless of which
-// Tailwind version/config is in the project.
+// Keep vertical scroll working when a mobile touch gesture starts on top of the video frame.
 const PAN_Y = { touchAction: "pan-y" as const };
-// ─────────────────────────────────────────────────────────────────────────
 
 export function HighlightReel() {
   const [playing, setPlaying] = useState(false);
@@ -94,49 +39,38 @@ export function HighlightReel() {
   const prefersReducedMotion = useReducedMotion();
   const { duck, unduck } = useBackgroundMusic();
 
-  // NOTE: no mute=1 here. Because this iframe is only created *after* the
-  // person taps our own Play button (a real, direct user gesture), mobile
-  // browsers reliably allow it to autoplay with sound. Starting muted was
-  // what caused the "can't adjust volume" reports — the YouTube mobile
-  // player has no on-screen volume slider, only a small mute/unmute icon,
-  // so people had no obvious way to turn sound back on. Not muting it in
-  // the first place removes that dead end entirely.
-  const buildSrc = () =>
-    CONFIG.youtubeId
-      ? `https://www.youtube.com/embed/${CONFIG.youtubeId}?autoplay=1&loop=1&playlist=${CONFIG.youtubeId}&controls=1&modestbranding=1&playsinline=1&rel=0`
-      : null;
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 110,
+    damping: 22,
+    restDelta: 0.001,
+  });
 
-  // Musik latar "minggir" begitu reel mulai diputer, biar dua sumber suara
-  // nggak numpuk bareng.
+  // Scroll-linked floating parallax on the two pinned polaroid props and postal seal (zero idle loop).
+  const leftPolaroidY = useTransform(smoothScroll, [0, 1], [42, -42]);
+  const leftPolaroidRotate = useTransform(smoothScroll, [0, 1], [-12, -3]);
+  const rightPolaroidY = useTransform(smoothScroll, [0, 1], [-36, 38]);
+  const rightPolaroidRotate = useTransform(smoothScroll, [0, 1], [11, 2]);
+  const stampRotate = useTransform(smoothScroll, [0, 1], [-20, 26]);
+
+  // Do not force mute=1 because playback starts from an explicit Play click gesture.
+  const buildSrc = () =>
+    `https://www.youtube.com/embed/${CONFIG.youtubeId}?autoplay=1&loop=1&playlist=${CONFIG.youtubeId}&controls=1&modestbranding=1&playsinline=1&rel=0`;
+
   const handlePlay = () => {
     setPlaying(true);
     duck();
   };
 
-  // Dua jalan buat nyampe ke sini: tombol close manual (di bawah), atau
-  // auto-detect scroll-away (lihat useEffect IntersectionObserver di
-  // bawah). Keduanya sama-sama unmount iframe-nya (lewat setPlaying(false))
-  // yang otomatis MEMATIKAN video YouTube-nya juga (bukan cuma
-  // nyembunyikan) — begitu elemen iframe dilepas dari DOM, konteks
-  // browsing di dalamnya ikut dihancurkan, jadi audionya beneran berhenti,
-  // bukan lanjut muter diam-diam di background.
   const handleStop = () => {
     setPlaying(false);
     unduck();
   };
 
-  // Auto-detect "selesai nonton" versi pasif: kalau section reel ini
-  // di-scroll keluar layar SEMENTARA video masih dianggap "terbuka" (orang
-  // lupa/malas mencet tombol close, cuma lanjut scroll ke bawah), anggap
-  // aja itu tanda selesai — video di-stop otomatis dan musik latar
-  // dinyalain lagi. Tanpa ini, orang yang nggak nutup videonya secara
-  // manual bakal lanjut browsing sisa halaman tanpa backsound sama sekali,
-  // padahal reel-nya udah nggak keliatan lagi.
-  //
-  // Observer ini CUMA dipasang selama `playing` true (lihat dependency di
-  // bawah) — begitu video berhenti (lewat cara apapun), observer-nya
-  // otomatis lepas sendiri, jadi nggak ada listener nganggur pas nggak
-  // dibutuhin.
+  // Stop the embedded video and restore background music if the visitor scrolls past it.
   useEffect(() => {
     if (!playing) return;
     const node = sectionRef.current;
@@ -161,55 +95,39 @@ export function HighlightReel() {
   return (
     <section
       ref={sectionRef}
-      className="relative py-20 md:py-28 bg-[#F6F0E6] overflow-hidden"
+      className="relative py-16 md:py-24 bg-gradient-to-br from-[#F6F0E6] via-[#F3EADF] to-[#EFE5D6] overflow-x-clip"
     >
-      {/* Local keyframes for the floating polaroids / ambient pulse — plain
-          CSS so this runs on the compositor instead of via JS every frame. */}
-      <style>{`
-        @keyframes reelFloat {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-8px); }
-        }
-      `}</style>
+      <div className="container mx-auto px-5 sm:px-6 relative">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 lg:gap-16 items-center">
+          <div className="md:col-span-6 lg:col-span-6">
+            <motion.p
+              initial={prefersReducedMotion ? false : { opacity: 0, x: -14 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, margin: "-60px" }}
+              transition={{ duration: 0.55, ease: EASE_EDITORIAL }}
+              className="font-hand text-[#A84B2E] text-2xl mb-2"
+            >
+              {CONFIG.eyebrow}
+            </motion.p>
 
-      {/* One small light-leak glow — kept subtle, no blend mode so the
-          browser doesn't have to recomposite the whole section on every paint. */}
-      <div aria-hidden className="absolute inset-0 pointer-events-none">
-        <div className="absolute -top-1/4 -right-1/5 w-72 h-72 rounded-full bg-[radial-gradient(circle,rgba(217,119,87,0.25),transparent_70%)] blur-2xl" />
-      </div>
-
-      <div className="container mx-auto px-6 relative">
-        <div className="grid md:grid-cols-2 gap-14 lg:gap-20 items-center">
-
-          {/* Left column — header, CTA */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7 }}
-          >
-            <div className="flex items-center gap-2 mb-3">
-              <span className="relative flex h-2 w-2">
-                {!prefersReducedMotion && (
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#D97757] opacity-75" />
-                )}
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#D97757]" />
-              </span>
-              <p className="font-hand text-[#D97757] text-xl md:text-2xl">{CONFIG.eyebrow}</p>
-            </div>
-
-            <h2 className="font-heading text-4xl md:text-5xl lg:text-6xl font-bold text-[#1A202C] leading-tight">
+            <motion.h2
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-60px" }}
+              transition={{ duration: 0.65, delay: 0.08, ease: EASE_EDITORIAL }}
+              className="font-heading text-[clamp(2.25rem,5vw,3.6rem)] font-bold text-[#1C1917] leading-[1.1]"
+            >
               {CONFIG.titleMain}{" "}
               <span className="relative inline-block italic font-normal">
                 {CONFIG.titleItalic}
                 <motion.svg
-                  aria-hidden
+                  aria-hidden="true"
                   viewBox="0 0 160 14"
                   className="absolute left-0 -bottom-2 w-full h-3 text-[#D97757]"
-                  initial={{ pathLength: 0, opacity: 0 }}
+                  initial={prefersReducedMotion ? false : { pathLength: 0, opacity: 0 }}
                   whileInView={{ pathLength: 1, opacity: 1 }}
                   viewport={{ once: true }}
-                  transition={{ duration: 1, delay: 0.5, ease: "easeInOut" }}
+                  transition={{ duration: 0.9, delay: 0.3, ease: "easeInOut" }}
                 >
                   <motion.path
                     d="M2 9 C 30 2, 60 12, 80 6 S 130 2, 158 8"
@@ -220,229 +138,215 @@ export function HighlightReel() {
                   />
                 </motion.svg>
               </span>
-            </h2>
+            </motion.h2>
 
-            <p className="font-sans text-[#718096] mt-5 text-base md:text-lg max-w-md">
-              {CONFIG.subtitle}
-            </p>
-
-            <div className="mt-8">
-              <button
-                onClick={handlePlay}
-                className="inline-flex items-center gap-2 bg-[#1A202C] text-[#F6F0E6] font-sans text-sm font-medium tracking-wide px-5 py-3 rounded-full hover:bg-[#2A211A] transition-colors shadow-lg"
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-40px" }}
+              transition={{ duration: 0.6, delay: 0.2, ease: EASE_EDITORIAL }}
+              className="mt-9 flex flex-col items-start gap-2"
+            >
+              <motion.button
+                type="button"
+                onClick={playing ? handleStop : handlePlay}
+                whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.02 }}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                transition={{ type: "spring", stiffness: 400, damping: 20 }}
+                className="inline-flex items-center justify-center gap-2.5 min-h-12 bg-[#1C1917] text-[#FDFBF7] font-sans text-sm sm:text-base font-semibold px-6 py-3 rounded-md hover:bg-[#332D29] active:bg-black transition-colors shadow-sm"
               >
-                <Play className="w-4 h-4 fill-current" />
-                {CONFIG.ctaText}
-              </button>
+                {playing ? (
+                  <>
+                    <X className="w-4 h-4" aria-hidden="true" />
+                    <span>Berhenti memutar reel</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                    <span>{CONFIG.ctaText}</span>
+                  </>
+                )}
+              </motion.button>
 
-              {/* Escape hatch: some campus / office networks and ad-blockers
-                  quietly block YouTube's embed player even when youtube.com
-                  itself loads fine. This link always works because it opens
-                  the normal watch page instead of the embedded iframe. */}
-              {WATCH_URL && (
-                <a
-                  href={WATCH_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 block font-sans text-xs text-[#8C7060] underline underline-offset-2 hover:text-[#D97757] transition-colors"
-                >
-                  Video tidak mau muncul? Tonton langsung di YouTube ↗
-                </a>
-              )}
-            </div>
-          </motion.div>
-
-          {/* Right column — the framed reel, with floating photo props around it */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-            className="relative mx-auto max-w-md sm:max-w-lg md:max-w-xl lg:max-w-2xl"
-          >
-            {/* Floating polaroid props — visible on every screen size now,
-                sized down on mobile. Float loop is plain CSS (see <style> above),
-                so it costs nothing on the JS thread even with 3 of them on screen.
-                pointer-events-none because these are pure decoration: nothing on
-                them is interactive, and it keeps them out of the touch/hit-testing
-                surface entirely. */}
-            {CONFIG.polaroids.map((p, i) => (
-              <div
-                key={i}
-                aria-hidden
-                className={`absolute w-16 sm:w-20 md:w-24 lg:w-28 bg-white p-1.5 sm:p-2 pb-3 sm:pb-4 rounded-sm shadow-xl z-0 pointer-events-none ${p.className} ${
-                  prefersReducedMotion ? "" : "animate-[reelFloat_4.5s_ease-in-out_infinite]"
-                }`}
-                style={prefersReducedMotion ? undefined : { animationDelay: `${p.delay}s` }}
+              <a
+                href={WATCH_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center min-h-11 font-sans text-sm text-[#5C5044] underline underline-offset-4 hover:text-[#A84B2E] transition-colors"
               >
-                {/* tiny washi-tape corner, ties these props to the pinned-note
-                    photos used in the rest of the page */}
-                <div
-                  className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-5 h-2.5 -rotate-3"
-                  style={{
-                    background: `linear-gradient(135deg, ${p.tapeColor}88, ${p.tapeColor}44)`,
-                    boxShadow: "0 1px 2px rgba(26,32,44,0.15)",
-                  }}
-                />
-                <div className="relative w-full h-14 sm:h-16 md:h-20 rounded-[1px] overflow-hidden">
-                  <Image
-                    src={p.src}
-                    alt={p.caption}
-                    fill
-                    sizes="112px"
-                    className="object-cover rounded-[1px]"
-                  />
-                </div>
-                <p className="font-hand text-[#8C7060] text-[10px] sm:text-xs mt-1 text-center">{p.caption}</p>
-              </div>
-            ))}
+                Video tidak muncul? Tonton langsung di YouTube
+              </a>
+            </motion.div>
+          </div>
 
-            {/* Ambient glow — plain CSS pulse, no JS-driven animation */}
-            {!prefersReducedMotion && (
+          <div className="md:col-span-6 lg:col-span-6 relative mx-auto w-full max-w-[300px] sm:max-w-[320px] px-4 sm:px-0">
+            {/* Scroll-parallax polaroids on sm+ */}
+            <motion.div
+              aria-hidden="true"
+              style={
+                prefersReducedMotion
+                  ? undefined
+                  : { y: leftPolaroidY, rotate: leftPolaroidRotate }
+              }
+              className="hidden sm:block absolute -left-12 lg:-left-16 top-6 w-24 lg:w-28 bg-white p-2 pb-3.5 border border-[#E2D7C6] shadow-md z-0 pointer-events-none will-change-transform"
+            >
               <div
-                aria-hidden
-                className="absolute -inset-6 md:-inset-10 rounded-[2.5rem] bg-[radial-gradient(closest-side,rgba(217,119,87,0.3),transparent)] blur-lg -z-10 animate-pulse pointer-events-none"
+                className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-6 h-2.5 -rotate-3"
+                style={{ backgroundColor: "#D9775770" }}
               />
-            )}
+              <div className="relative w-full h-20 overflow-hidden bg-[#EAE0D0]">
+                <Image src="/Images/footer.webp" alt="" fill sizes="112px" className="object-cover" />
+              </div>
+              <p className="font-hand text-[#5C5044] text-sm mt-1 text-center">God</p>
+            </motion.div>
 
-            {/* Outer frame — worn paper/cardboard feel. Hover lift is a plain
-                CSS transition now instead of an animated box-shadow.
-                touch-pan-y (see PAN_Y above) keeps vertical swipe-to-scroll
-                working over the whole frame, including on mobile. */}
-            <div
-              className="relative z-10 bg-[#2A211A] p-3 md:p-4 shadow-2xl transition-transform duration-300 hover:-translate-y-1"
+            <motion.div
+              aria-hidden="true"
+              style={
+                prefersReducedMotion
+                  ? undefined
+                  : { y: rightPolaroidY, rotate: rightPolaroidRotate }
+              }
+              className="hidden sm:block absolute -right-12 lg:-right-14 top-1/3 w-24 lg:w-28 bg-white p-2 pb-3.5 border border-[#E2D7C6] shadow-md z-0 pointer-events-none will-change-transform"
+            >
+              <div
+                className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-6 h-2.5 -rotate-3"
+                style={{ backgroundColor: "#B8A38970" }}
+              />
+              <div className="relative w-full h-20 overflow-hidden bg-[#EAE0D0]">
+                <Image src="/Images/aboutus1.webp" alt="" fill sizes="112px" className="object-cover" />
+              </div>
+              <p className="font-hand text-[#5C5044] text-sm mt-1 text-center">Bless</p>
+            </motion.div>
+
+            <PostalStamp
+              text="YOUTH CAMP · REWIND 2026 · METAGENZ SBY · "
+              centerTop="CAMP"
+              centerBottom="2026"
+              color="#A84B2E"
+              rotate={stampRotate}
+              className="hidden sm:block absolute -right-12 -bottom-8 z-20 w-24 h-24 opacity-80"
+            />
+
+            {/* 35mm dark film frame */}
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 28, scale: 0.95 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, margin: "-60px" }}
+              transition={{ duration: 0.7, ease: EASE_EDITORIAL }}
+              whileHover={prefersReducedMotion ? undefined : { y: -4 }}
+              className="relative z-10 bg-gradient-to-b from-[#2C231C] via-[#241C16] to-[#18120D] p-3.5 sm:p-4 shadow-xl transition-shadow duration-300"
               style={PAN_Y}
             >
-              {/* Film grain — filter global "paper-grain-light", didefinisikan
-                  sekali di page.tsx (versi terang buat di atas frame gelap
-                  kayak ini), dipakai bareng-bareng sama Connect.tsx dan
-                  Testimonials.tsx yang pakai versi gelapnya. Sits behind the
-                  sprockets/video/label since it has no z-index of its own
-                  (auto stacks below explicit z-index siblings) — visible on
-                  the frame's surface, never over content. */}
               <div
-                aria-hidden
+                aria-hidden="true"
                 className="absolute inset-0 pointer-events-none"
                 style={{ filter: "url(#paper-grain-light)" }}
               />
 
-              {/* Sprocket holes — left (plain CSS pulse, no per-element JS animation) */}
-              <div className="absolute -left-5 top-0 bottom-0 w-4 flex flex-col justify-around py-2 pointer-events-none">
+              <div
+                aria-hidden="true"
+                className="absolute -left-4 top-0 bottom-0 w-3.5 flex flex-col justify-around py-2 pointer-events-none"
+              >
                 {Array.from({ length: 10 }).map((_, i) => (
                   <div
                     key={i}
-                    className={`w-3 h-3 bg-[#1A120D] border border-[#3A2D25] rounded-sm mx-auto ${
-                      prefersReducedMotion ? "" : "animate-pulse"
-                    }`}
-                    style={prefersReducedMotion ? undefined : { animationDelay: `${i * 0.15}s` }}
+                    className="w-2.5 h-2.5 bg-[#140E0A] border border-[#3A2D25] rounded-[2px] mx-auto"
                   />
                 ))}
               </div>
-              {/* Sprocket holes — right */}
-              <div className="absolute -right-5 top-0 bottom-0 w-4 flex flex-col justify-around py-2 pointer-events-none">
+              <div
+                aria-hidden="true"
+                className="absolute -right-4 top-0 bottom-0 w-3.5 flex flex-col justify-around py-2 pointer-events-none"
+              >
                 {Array.from({ length: 10 }).map((_, i) => (
                   <div
                     key={i}
-                    className={`w-3 h-3 bg-[#1A120D] border border-[#3A2D25] rounded-sm mx-auto ${
-                      prefersReducedMotion ? "" : "animate-pulse"
-                    }`}
-                    style={prefersReducedMotion ? undefined : { animationDelay: `${1.2 + i * 0.15}s` }}
+                    className="w-2.5 h-2.5 bg-[#140E0A] border border-[#3A2D25] rounded-[2px] mx-auto"
                   />
                 ))}
               </div>
 
-              {/* Video area — portrait, reel-shaped. touch-pan-y here is the
-                  main fix for the mobile swipe bug: it applies to the thumbnail
-                  button *and* to the iframe once it mounts, so a down-swipe that
-                  starts anywhere on the video reliably scrolls the page instead
-                  of being swallowed by the embedded YouTube player. */}
               <div
-                className="relative overflow-hidden aspect-[9/16] bg-black"
+                className="relative overflow-hidden aspect-[9/16] bg-[#140E0A]"
                 style={PAN_Y}
               >
-
                 {playing && videoSrc ? (
                   <>
                     <iframe
                       ref={iframeRef}
                       src={videoSrc}
-                      title="MetaGenz Highlight Reel"
+                      width={320}
+                      height={568}
+                      title="Highlight Reel Youth Camp 2026 MetaGenz"
                       allow="autoplay; encrypted-media"
                       allowFullScreen
-                      className="absolute inset-0 w-full h-full"
+                      className="absolute inset-0 w-full h-full border-0"
                       style={PAN_Y}
                     />
-                    {/* Tombol berhenti manual — cara paling eksplisit buat
-                        bilang "selesai nonton", jadi musik latar nggak
-                        nunggu sampai orang scroll keluar section ini dulu
-                        (lihat IntersectionObserver di atas buat jalan
-                        satunya). */}
-                    <button
+                    <motion.button
+                      type="button"
                       onClick={handleStop}
-                      aria-label="Berhenti nonton reel"
+                      aria-label="Berhenti memutar highlight reel"
+                      whileHover={prefersReducedMotion ? undefined : { scale: 1.08, rotate: 90 }}
+                      whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
                       style={PAN_Y}
-                      className="absolute top-3 right-3 z-10 w-9 h-9 flex items-center justify-center rounded-full bg-black/50 backdrop-blur-sm border border-white/20 text-white/85 hover:bg-black/70 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D97757]"
+                      className="absolute top-2.5 right-2.5 z-10 w-11 h-11 flex items-center justify-center rounded-full bg-[#140E0A]/90 border border-white/30 text-[#FDFBF7] hover:bg-black transition-colors"
                     >
-                      <X className="w-4 h-4" />
-                    </button>
+                      <X className="w-5 h-5" aria-hidden="true" />
+                    </motion.button>
                   </>
                 ) : (
-                  <div className="absolute inset-0 bg-[#1A120D]">
-                    {THUMBNAIL && (
-                      <img
-                        src={THUMBNAIL}
-                        alt="Highlight reel thumbnail"
-                        className="w-full h-full object-cover"
-                        loading="lazy"
-                        onError={(e) => {
-                          const img = e.currentTarget;
-                          if (THUMBNAIL_FALLBACK && img.src !== THUMBNAIL_FALLBACK) {
-                            img.src = THUMBNAIL_FALLBACK;
-                          }
-                        }}
-                      />
-                    )}
-                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(0,0,0,0.65)_100%)]" />
-                    {videoSrc || CONFIG.youtubeId ? (
-                      <button
-                        onClick={handlePlay}
-                        className="absolute inset-0 flex items-center justify-center group"
-                        style={PAN_Y}
-                        aria-label="Putar highlight reel"
+                  <div className="absolute inset-0 bg-[#140E0A]">
+                    <img
+                      src={THUMBNAIL}
+                      alt="Cuplikan video Highlight Reel Youth Camp 2026 MetaGenz"
+                      width={540}
+                      height={960}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (img.src !== THUMBNAIL_FALLBACK) {
+                          img.src = THUMBNAIL_FALLBACK;
+                        }
+                      }}
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/20 to-black/35"
+                    />
+                    <button
+                      type="button"
+                      onClick={handlePlay}
+                      className="absolute inset-0 flex items-center justify-center group"
+                      style={PAN_Y}
+                      aria-label="Putar video Highlight Reel Youth Camp 2026"
+                    >
+                      <motion.span
+                        whileHover={prefersReducedMotion ? undefined : { scale: 1.1 }}
+                        whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
+                        transition={{ type: "spring", stiffness: 360, damping: 18 }}
+                        className="w-16 h-16 md:w-[72px] md:h-[72px] bg-[#A84B2E] border-2 border-[#FDFBF7] rounded-full flex items-center justify-center shadow-lg"
                       >
-                        <span className="relative flex items-center justify-center w-16 h-16 md:w-20 md:h-20">
-                          {!prefersReducedMotion && (
-                            <span className="absolute inset-0 rounded-full border-2 border-white/50 animate-ping" />
-                          )}
-                          <span className="relative w-full h-full bg-white/25 border border-white/40 rounded-full flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
-                            <Play className="w-6 h-6 md:w-8 md:h-8 text-white fill-white ml-1" />
-                          </span>
-                        </span>
-                      </button>
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <p className="font-hand text-white/70 text-lg md:text-xl text-center px-4">
-                          Video coming soon ✦
-                        </p>
-                      </div>
-                    )}
-                    <div className="absolute top-3 right-3 flex items-center gap-1.5 bg-black/60 rounded-full px-3 py-1.5">
-                      <Camera className="w-3.5 h-3.5 text-white/90" />
-                      <span className="font-sans text-[11px] text-white/90 tracking-wide">Reel</span>
-                    </div>
+                        <Play className="w-7 h-7 text-[#FDFBF7] fill-[#FDFBF7] ml-1" aria-hidden="true" />
+                      </motion.span>
+                    </button>
                   </div>
                 )}
               </div>
 
-              {/* Film strip bottom label */}
-              <div className="relative mt-2.5 flex items-center justify-between px-1">
-                <p className="font-hand text-[#8C7060] text-sm md:text-base">{CONFIG.filmLabel}</p>
-                <p className="font-hand text-[#6A5548] text-sm hidden md:block">{CONFIG.duration}</p>
+              <div className="relative mt-3 flex items-center justify-between gap-2 px-1">
+                <p className="font-hand text-[#D8C9B8] text-base">
+                  {CONFIG.filmLabel}
+                </p>
+                <p className="font-sans text-[#E89B7E] text-xs font-semibold tabular-nums">
+                  {CONFIG.duration}
+                </p>
               </div>
-            </div>
-
-          </motion.div>
-
+            </motion.div>
+          </div>
         </div>
       </div>
     </section>

@@ -9,24 +9,12 @@ import { HighlightReel } from "./components/HighlightReel";
 import { DindingKenangan } from "./components/DindingKenangan";
 import { Testimonials } from "./components/Testimonials";
 import { Connect } from "./components/Connect";
+import { FaqSection } from "./components/FaqSection";
 import { ServiceCountdown } from "./components/ServiceCountdown";
 
-// DindingKenangan sekarang narik data Supabase-nya server-side (lihat
-// komentar di file itu) — halaman ini jadinya punya satu bagian yang
-// "dinamis" (data bisa berubah tiap ada catatan baru di-approve). Tanpa
-// baris ini, Next.js kemungkinan besar nge-generate halaman ini sebagai
-// halaman statis SEKALI aja pas `next build`, dan catatan baru yang
-// di-approve setelahnya nggak akan pernah muncul sampai next deploy.
-//
-// `revalidate = 300` mengaktifkan ISR: halaman tetap disajikan dari cache
-// (cepat, hampir sama seperti statis penuh), tapi Next.js akan generate
-// ulang di background paling lama tiap 300 detik (5 menit) kalau ada
-// traffic — jadi catatan yang baru di-approve admin bakal muncul dalam
-// hitungan menit, tanpa perlu redeploy, dan tanpa kehilangan performa
-// halaman statis buat section-section lain yang isinya jarang berubah.
+// Revalidate every 5 minutes so newly approved Dinding Kenangan notes appear without redeploying.
 export const revalidate = 300;
 
-// SVG feTurbulence grain — single consistent asset used across all sections
 const PAPER_GRAIN = `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>")`;
 
 function PaperTear({
@@ -38,6 +26,7 @@ function PaperTear({
 }) {
   return (
     <div
+      aria-hidden="true"
       className={`absolute left-0 right-0 z-20 pointer-events-none ${className}`}
       style={{ lineHeight: 0 }}
     >
@@ -63,9 +52,12 @@ function PaperTear({
 
 function WashiMarker({ color = "#D97757" }: { color?: string }) {
   return (
-    <div className="relative z-10 flex justify-center -mt-3 mb-0 pointer-events-none">
+    <div
+      aria-hidden="true"
+      className="relative z-0 flex justify-center -mt-3 mb-0 pointer-events-none"
+    >
       <div
-        className="w-20 h-5 opacity-30"
+        className="w-20 h-5 opacity-35"
         style={{
           background: color,
           transform: "rotate(-2deg)",
@@ -77,34 +69,24 @@ function WashiMarker({ color = "#D97757" }: { color?: string }) {
 
 export default function Page() {
   return (
-    <div className="min-h-screen font-sans selection:bg-[#D97757] selection:text-white bg-[#FDFBF7] overflow-x-hidden">
-      {/* Paper grain */}
+    <div className="min-h-screen font-sans selection:bg-[#A84B2E] selection:text-[#FDFBF7] bg-[#FDFBF7] overflow-x-clip">
+      <a href="#main-content" className="skip-link">
+        Lewati ke konten utama
+      </a>
+
       <div
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none"
         style={{
           zIndex: 5,
-          opacity: 0.045,
+          opacity: 0.04,
           backgroundImage: PAPER_GRAIN,
           backgroundSize: "200px 200px",
         }}
       />
 
-      {/* Definisi SVG filter grain kertas — dipakai bareng-bareng oleh
-          beberapa section (Connect.tsx, Testimonials.tsx, HighlightReel.tsx)
-          lewat referensi `filter: url(#id)`. Sebelumnya tiap file itu
-          nge-define ulang filter feTurbulence-nya sendiri-sendiri
-          (paperGrain / visi-grain / reel-grain) padahal isinya sama
-          persis (atau cuma beda satu variant terang/gelap) — sekarang
-          cukup didefinisikan sekali di sini karena id SVG filter itu
-          scope-nya global di seluruh dokumen, jadi section manapun di
-          halaman yang sama bisa langsung referensi tanpa perlu bikin
-          definisi sendiri lagi.
-          - paper-grain-dark: bintik gelap halus, dipakai di atas
-            kartu/background terang (notecard, testimoni).
-          - paper-grain-light: bintik terang halus, dipakai di atas
-            frame/background gelap (bingkai video Highlight Reel). */}
-      <svg width="0" height="0" className="absolute" aria-hidden>
+      {/* Shared SVG grain filters referenced by cards and the dark film frame. */}
+      <svg width="0" height="0" className="absolute" aria-hidden="true">
         <filter id="paper-grain-dark">
           <feTurbulence
             type="fractalNoise"
@@ -116,7 +98,7 @@ export default function Page() {
           <feColorMatrix
             in="noise"
             type="matrix"
-            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.035 0"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.03 0"
           />
         </filter>
         <filter id="paper-grain-light">
@@ -130,7 +112,7 @@ export default function Page() {
           <feColorMatrix
             in="noise"
             type="matrix"
-            values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0"
+            values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.045 0"
           />
         </filter>
       </svg>
@@ -138,60 +120,54 @@ export default function Page() {
       <SplashScreen />
       <Navbar />
 
-      <main className="overflow-x-hidden">
-        {/* Hero */}
-        <section id="hero" className="relative">
+      <main id="main-content" tabIndex={-1} className="outline-none">
+        <div id="hero" className="relative">
           <Hero />
           <PaperTear fill="#FDFBF7" className="-bottom-1" />
-        </section>
+        </div>
 
-        {/* About */}
-        <section id="about">
+        <div id="about">
           <AboutUs />
-        </section>
+        </div>
 
-        {/* Programs */}
         <WashiMarker />
-        <section id="program">
+        <div id="program">
           <WhatWeDo />
-        </section>
+        </div>
 
-        {/* Our Journey */}
-        <WashiMarker color="#A09080" />
-        <section id="journey" className="relative">
+        <WashiMarker color="#B8A389" />
+        <div id="journey" className="relative">
           <OurJourney />
           <PaperTear fill="#FDFBF7" className="-bottom-1" />
-        </section>
+        </div>
 
-        {/* Memories */}
-        <section id="memories">
+        <div id="memories">
           <Memories />
-        </section>
+        </div>
 
-        {/* Highlight Reel */}
-        <section id="highlight">
+        <div id="highlight">
           <HighlightReel />
-        </section>
+        </div>
 
-        {/* Testimonials */}
-        <section id="testimoni">
+        <div id="testimoni">
           <Testimonials />
-        </section>
+        </div>
 
-        {/* Connect */}
-        <section id="connect">
+        <div id="connect">
           <Connect />
-        </section>
-        
-        {/* Dinding Kenangan */}
-        <section id="dinding">
+        </div>
+
+        <div id="dinding">
           <DindingKenangan />
-        </section>
+        </div>
 
+        <div id="faq">
+          <FaqSection />
+        </div>
 
-        {/* Countdown */}
-        <section id="countdown" className="relative">
+        <div id="countdown" className="relative">
           <div
+            aria-hidden="true"
             className="absolute -top-1 left-0 right-0 z-20 pointer-events-none rotate-180"
             style={{ lineHeight: 0 }}
           >
@@ -208,13 +184,13 @@ export default function Page() {
                    Q900,6 936,12 Q972,18 1008,10 Q1044,2 1080,8 Q1116,14 1152,8
                    Q1188,2 1224,9 Q1260,16 1296,10 Q1332,4 1368,11 Q1404,18 1440,12
                    L1440,28 Z"
-                fill="#1A1208"
+                fill="#140E0A"
               />
             </svg>
           </div>
 
           <ServiceCountdown />
-        </section>
+        </div>
       </main>
     </div>
   );

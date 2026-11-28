@@ -19,6 +19,14 @@ export interface GuestNote {
 }
 
 export const MAX_CHARS = 140;
+export const MAX_NAME_CHARS = 40;
+
+const PUBLIC_LIMIT = 200;
+const ADMIN_LIMIT = 500;
+const NOTE_COLUMNS =
+  "id, name, message, color_variant, rotation, attachment, attachment_pos, attachment_color, created_at, pending";
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 interface NoteRow {
   id: string;
@@ -31,6 +39,27 @@ interface NoteRow {
   attachment_color: string;
   created_at: number;
   pending: boolean;
+}
+
+export function isValidNoteId(id: string): boolean {
+  return UUID_REGEX.test(id);
+}
+
+// Strip non-printable ASCII control characters while preserving normal text, emoji, and newlines.
+export function sanitizeMessageText(raw: string): string {
+  return raw
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .trim()
+    .slice(0, MAX_CHARS);
+}
+
+export function sanitizeAuthorName(raw: string): string {
+  const cleaned = raw
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_NAME_CHARS);
+  return cleaned || "Anonim";
 }
 
 function pick<T>(arr: T[]): T {
@@ -52,16 +81,13 @@ function rowToNote(row: NoteRow): GuestNote {
   };
 }
 
-// ─────────────────────────────────────────────
-// READ
-// ─────────────────────────────────────────────
-
 export async function getApprovedNotes(): Promise<GuestNote[]> {
   const { data, error } = await supabase
     .from("notes")
-    .select("*")
+    .select(NOTE_COLUMNS)
     .eq("pending", false)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(PUBLIC_LIMIT);
 
   if (error) {
     console.error("getApprovedNotes:", error);
@@ -74,8 +100,9 @@ export async function getApprovedNotes(): Promise<GuestNote[]> {
 export async function getAllNotes(): Promise<GuestNote[]> {
   const { data, error } = await supabase
     .from("notes")
-    .select("*")
-    .order("created_at", { ascending: false });
+    .select(NOTE_COLUMNS)
+    .order("created_at", { ascending: false })
+    .limit(ADMIN_LIMIT);
 
   if (error) {
     console.error("getAllNotes:", error);
@@ -88,9 +115,10 @@ export async function getAllNotes(): Promise<GuestNote[]> {
 export async function getPendingNotes(): Promise<GuestNote[]> {
   const { data, error } = await supabase
     .from("notes")
-    .select("*")
+    .select(NOTE_COLUMNS)
     .eq("pending", true)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .limit(ADMIN_LIMIT);
 
   if (error) {
     console.error("getPendingNotes:", error);
@@ -100,61 +128,31 @@ export async function getPendingNotes(): Promise<GuestNote[]> {
   return (data as NoteRow[]).map(rowToNote);
 }
 
-// ─────────────────────────────────────────────
-// CREATE
-// ─────────────────────────────────────────────
-
 export async function addNote(
   rawName: string,
   rawMessage: string
 ): Promise<GuestNote> {
   const row: NoteRow = {
     id: randomUUID(),
-
-    name: rawName.trim() || "Anonim",
-
-    message: rawMessage
-      .trim()
-      .slice(0, MAX_CHARS),
-
-    color_variant: pick<NoteColor>([
-      "cream",
-      "blush",
-      "warm",
-    ]),
-
-    rotation: Number(
-      ((Math.random() - 0.5) * 6).toFixed(2)
-    ),
-
-    attachment: pick<Attachment>([
-      "washi",
-      "washi",
-      "pin",
-      "none",
-    ]),
-
-    attachment_pos: pick<WashiPos>([
-      "left",
-      "center",
-      "right",
-    ]),
-
+    name: sanitizeAuthorName(rawName),
+    message: sanitizeMessageText(rawMessage),
+    color_variant: pick<NoteColor>(["cream", "blush", "warm"]),
+    rotation: Number(((Math.random() - 0.5) * 6).toFixed(2)),
+    attachment: pick<Attachment>(["washi", "washi", "pin", "none"]),
+    attachment_pos: pick<WashiPos>(["left", "center", "right"]),
     attachment_color: pick([
       "bg-[#D97757]/25",
       "bg-[#A09080]/30",
       "bg-[#D97757]/15",
     ]),
-
     created_at: Date.now(),
-
     pending: true,
   };
 
   const { data, error } = await supabase
     .from("notes")
     .insert(row)
-    .select()
+    .select(NOTE_COLUMNS)
     .single();
 
   if (error) {
@@ -165,20 +163,14 @@ export async function addNote(
   return rowToNote(data as NoteRow);
 }
 
-// ─────────────────────────────────────────────
-// APPROVE
-// ─────────────────────────────────────────────
+export async function approveNote(id: string): Promise<GuestNote | null> {
+  if (!isValidNoteId(id)) return null;
 
-export async function approveNote(
-  id: string
-): Promise<GuestNote | null> {
   const { data, error } = await supabase
     .from("notes")
-    .update({
-      pending: false,
-    })
+    .update({ pending: false })
     .eq("id", id)
-    .select()
+    .select(NOTE_COLUMNS)
     .maybeSingle();
 
   if (error) {
@@ -193,34 +185,29 @@ export async function approveNote(
   return rowToNote(data as NoteRow);
 }
 
-// ─────────────────────────────────────────────
-// EDIT
-// ─────────────────────────────────────────────
-
 export async function editNote(
   id: string,
   name: string | undefined,
   message: string
 ): Promise<GuestNote | null> {
+  if (!isValidNoteId(id)) return null;
+
   const updates: {
     message: string;
     name?: string;
   } = {
-    message: message
-      .trim()
-      .slice(0, MAX_CHARS),
+    message: sanitizeMessageText(message),
   };
 
   if (name !== undefined) {
-    updates.name =
-      name.trim() || "Anonim";
+    updates.name = sanitizeAuthorName(name);
   }
 
   const { data, error } = await supabase
     .from("notes")
     .update(updates)
     .eq("id", id)
-    .select()
+    .select(NOTE_COLUMNS)
     .maybeSingle();
 
   if (error) {
@@ -235,13 +222,9 @@ export async function editNote(
   return rowToNote(data as NoteRow);
 }
 
-// ─────────────────────────────────────────────
-// DELETE
-// ─────────────────────────────────────────────
+export async function deleteNote(id: string): Promise<boolean> {
+  if (!isValidNoteId(id)) return false;
 
-export async function deleteNote(
-  id: string
-): Promise<boolean> {
   const { data, error } = await supabase
     .from("notes")
     .delete()

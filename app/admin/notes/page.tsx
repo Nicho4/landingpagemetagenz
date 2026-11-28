@@ -1,28 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
-  Check,
-  Pencil,
-  Trash2,
-  Save,
-  X,
-  Lock,
-  RefreshCw,
-  Loader2,
-  Inbox,
-  ClipboardList,
-  ClipboardCheck,
   AlertCircle,
-  Clock,
+  Check,
   CheckCircle2,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  Inbox,
+  Loader2,
+  Lock,
+  LogOut,
+  Pencil,
+  RefreshCw,
+  Save,
   Search,
   SearchX,
+  Trash2,
+  X,
 } from "lucide-react";
 
-// Harus sama dengan MAX_CHARS di lib/notes-store.ts — komponen client gak
-// bisa import dari file itu (dia menyentuh fs), jadi disalin nilainya di sini.
+// Keep in sync with MAX_CHARS and MAX_NAME_CHARS in lib/notes-store.ts (server-only module).
 const MAX_CHARS = 140;
+const MAX_NAME_CHARS = 40;
 
 interface AdminNote {
   id: string;
@@ -38,8 +39,6 @@ function matchesQuery(note: AdminNote, query: string): boolean {
   return note.message.toLowerCase().includes(q) || note.name.toLowerCase().includes(q);
 }
 
-// Bungkus bagian teks yang cocok dengan kata pencarian pakai <mark>, biar
-// keliatan langsung kenapa suatu pesan muncul di hasil pencarian.
 function highlightMatch(text: string, query: string): React.ReactNode {
   const trimmed = query.trim();
   if (!trimmed) return text;
@@ -47,7 +46,7 @@ function highlightMatch(text: string, query: string): React.ReactNode {
   const parts = text.split(new RegExp(`(${escaped})`, "gi"));
   return parts.map((part, i) =>
     part.toLowerCase() === trimmed.toLowerCase() ? (
-      <mark key={i} className="bg-[#F6DFA0] text-[#2D2418] rounded-sm px-0.5">
+      <mark key={i} className="bg-[#F6DFA0] text-[#1C1917] rounded-xs px-0.5">
         {part}
       </mark>
     ) : (
@@ -58,51 +57,63 @@ function highlightMatch(text: string, query: string): React.ReactNode {
 
 export default function AdminNotesPage() {
   const [key, setKey] = useState("");
-  const [keySaved, setKeySaved] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authError, setAuthError] = useState("");
   const [notes, setNotes] = useState<AdminNote[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Pencarian terpisah untuk tiap section — biar bisa cari hal berbeda
-  // di antrian pending dan di daftar yang sudah tampil tanpa saling ganggu.
   const [pendingSearch, setPendingSearch] = useState("");
   const [approvedSearch, setApprovedSearch] = useState("");
 
-  // State untuk mode edit — cuma satu pesan yang bisa diedit dalam satu waktu.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editMessage, setEditMessage] = useState("");
   const [editSaving, setEditSaving] = useState(false);
-
-  // Id pesan yang lagi ditanya konfirmasi Tolak/Hapus-nya. Cuma satu pesan
-  // yang bisa dalam mode konfirmasi ini dalam satu waktu (sama kayak edit).
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
 
-  // Simpan key di sessionStorage biar gak perlu ketik ulang tiap reload.
   useEffect(() => {
-    const saved = sessionStorage.getItem("dinding-kenangan-admin-key");
-    if (saved) {
-      setKey(saved);
-      setKeySaved(true);
-    }
+    let active = true;
+    fetch("/api/admin/session", { credentials: "same-origin" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.authenticated) {
+          setAuthenticated(true);
+        }
+      })
+      .catch(() => {
+        // Stay on login view if session check fails.
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    if (keySaved) loadNotes();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keySaved]);
+    if (authenticated) loadNotes();
+  }, [authenticated]);
 
-  // Ambil SEMUA catatan (pending + yang sudah tampil), lalu dipisah di
-  // render-nya di bawah — jadi satu halaman ini bisa urus keduanya.
   async function loadNotes() {
     setLoading(true);
     setError("");
     try {
       const res = await fetch("/api/admin/notes", {
-        headers: { "x-admin-key": key },
+        credentials: "same-origin",
       });
+      if (res.status === 401) {
+        setAuthenticated(false);
+        setAuthError("Sesi berakhir. Silakan masuk kembali.");
+        return;
+      }
       if (!res.ok) {
-        throw new Error(res.status === 401 ? "Admin key salah." : "Gagal memuat data.");
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || "Gagal memuat data.");
       }
       const data = await res.json();
       setNotes(data.notes ?? []);
@@ -113,11 +124,44 @@ export default function AdminNotesPage() {
     }
   }
 
-  function handleKeySubmit(e: React.FormEvent) {
+  async function handleKeySubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!key.trim()) return;
-    sessionStorage.setItem("dinding-kenangan-admin-key", key);
-    setKeySaved(true);
+    if (!key.trim() || authSubmitting) return;
+    setAuthSubmitting(true);
+    setAuthError("");
+
+    try {
+      const res = await fetch("/api/admin/session", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setAuthError(data?.error || "Gagal masuk sebagai admin.");
+        return;
+      }
+      setKey("");
+      setAuthenticated(true);
+    } catch {
+      setAuthError("Gagal terhubung ke server. Coba lagi sebentar.");
+    } finally {
+      setAuthSubmitting(false);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await fetch("/api/admin/session", {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+    } finally {
+      setAuthenticated(false);
+      setNotes([]);
+      setKey("");
+    }
   }
 
   async function handleApprove(id: string) {
@@ -125,38 +169,43 @@ export default function AdminNotesPage() {
     try {
       const res = await fetch(`/api/admin/notes/${id}`, {
         method: "PATCH",
-        headers: { "x-admin-key": key },
+        credentials: "same-origin",
       });
+      if (res.status === 401) {
+        setAuthenticated(false);
+        return;
+      }
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error || "Gagal menyetujui pesan.");
       }
-      setNotes(prev => prev.map(n => (n.id === id ? { ...n, pending: false } : n)));
+      setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, pending: false } : n)));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Terjadi kesalahan.");
     }
   }
 
-  // Satu fungsi hapus, dipakai baik untuk "Tolak" (pesan pending)
-  // maupun "Hapus" (pesan yang sudah tampil) — keduanya sama saja di backend.
   async function handleDelete(id: string) {
     setError("");
     try {
       const res = await fetch(`/api/admin/notes/${id}`, {
         method: "DELETE",
-        headers: { "x-admin-key": key },
+        credentials: "same-origin",
       });
+      if (res.status === 401) {
+        setAuthenticated(false);
+        return;
+      }
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error || "Gagal menghapus pesan.");
       }
-      setNotes(prev => prev.filter(n => n.id !== id));
+      setNotes((prev) => prev.filter((n) => n.id !== id));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Terjadi kesalahan.");
     }
   }
 
-  // Dipanggil setelah admin klik "Ya, Tolak/Hapus" di kotak konfirmasi.
   async function confirmDelete(id: string) {
     await handleDelete(id);
     setConfirmingDeleteId(null);
@@ -180,16 +229,23 @@ export default function AdminNotesPage() {
     try {
       const res = await fetch(`/api/admin/notes/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", "x-admin-key": key },
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: editName, message: editMessage }),
       });
+      if (res.status === 401) {
+        setAuthenticated(false);
+        return;
+      }
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error || "Gagal menyimpan perubahan.");
       }
       const data = await res.json();
-      setNotes(prev =>
-        prev.map(n => (n.id === id ? { ...n, name: data.note.name, message: data.note.message } : n))
+      setNotes((prev) =>
+        prev.map((n) =>
+          n.id === id ? { ...n, name: data.note.name, message: data.note.message } : n
+        )
       );
       setEditingId(null);
     } catch (e) {
@@ -199,132 +255,173 @@ export default function AdminNotesPage() {
     }
   }
 
-  // ── Gerbang admin key ──────────────────────────────────────────────
-  if (!keySaved) {
+  if (checkingSession) {
     return (
-      <div className="min-h-screen bg-[#FAF6EF] flex items-center justify-center px-4">
-        <div className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-[#EAE0D4] p-8">
-          <div className="w-11 h-11 rounded-full bg-[#F6F0E6] flex items-center justify-center mb-4">
-            <Lock className="w-5 h-5 text-[#D97757]" strokeWidth={2} />
-          </div>
-          <h1 className="font-heading text-xl font-bold text-[#1A202C] mb-1">
-            Masuk sebagai admin
-          </h1>
-          <p className="font-sans text-sm text-[#8C7060] mb-6">
-            Dinding Kenangan — panel moderasi pesan.
-          </p>
-          <form onSubmit={handleKeySubmit} className="flex flex-col gap-3">
-            <input
-              type="password"
-              value={key}
-              onChange={e => setKey(e.target.value)}
-              placeholder="Admin key"
-              autoFocus
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#EAE0D4] bg-[#FDFBF7] font-sans text-sm text-[#1A202C] placeholder:text-[#C4B49A] focus:outline-none focus:ring-2 focus:ring-[#D97757]/40 focus:border-[#D97757] transition-colors"
-            />
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-lg bg-[#C1613C] text-white font-sans text-sm font-semibold hover:bg-[#AC5433] transition-colors"
-            >
-              Masuk
-            </button>
-          </form>
+      <main className="min-h-screen bg-[#FAF6EF] flex items-center justify-center px-4">
+        <div role="status" className="flex items-center gap-2.5 font-sans text-sm text-[#5C5044]">
+          <Loader2 className="w-4 h-4 animate-spin text-[#A84B2E]" aria-hidden="true" />
+          <span>Memeriksa sesi admin...</span>
         </div>
-      </div>
+      </main>
     );
   }
 
-  const pendingNotes = notes.filter(n => n.pending);
-  const approvedNotes = notes.filter(n => !n.pending);
-  const filteredPending = pendingNotes.filter(n => matchesQuery(n, pendingSearch));
-  const filteredApproved = approvedNotes.filter(n => matchesQuery(n, approvedSearch));
+  if (!authenticated) {
+    return (
+      <main className="min-h-screen bg-[#FAF6EF] flex items-center justify-center px-4">
+        <div className="w-full max-w-sm bg-white rounded-xl shadow-sm border border-[#E2D7C6] p-8">
+          <div className="w-11 h-11 rounded-full bg-[#F6F0E6] flex items-center justify-center mb-4">
+            <Lock className="w-5 h-5 text-[#A84B2E]" strokeWidth={2} aria-hidden="true" />
+          </div>
+          <h1 className="font-heading text-xl font-bold text-[#1C1917] mb-1">
+            Masuk sebagai admin
+          </h1>
+          <p className="font-sans text-sm text-[#5C5044] mb-6">
+            Panel moderasi pesan Dinding Kenangan.
+          </p>
+          {authError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg bg-[#FBEAE8] border border-[#E5B4AE] text-[#9B1C1C] px-3.5 py-2.5 text-sm font-sans mb-4"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={2} aria-hidden="true" />
+              <span>{authError}</span>
+            </div>
+          )}
+          <form onSubmit={handleKeySubmit} className="flex flex-col gap-3">
+            <div>
+              <label
+                htmlFor="admin-key-input"
+                className="block font-sans text-sm font-semibold text-[#3D352E] mb-1.5"
+              >
+                Admin key
+              </label>
+              <input
+                id="admin-key-input"
+                type="password"
+                autoComplete="current-password"
+                value={key}
+                onChange={(e) => {
+                  setKey(e.target.value);
+                  if (authError) setAuthError("");
+                }}
+                placeholder="Masukkan admin key"
+                autoFocus
+                required
+                className="w-full min-h-11 px-3.5 py-2.5 rounded-lg border border-[#D4C5B0] bg-[#FDFBF7] font-sans text-base sm:text-sm text-[#1C1917] placeholder:text-[#6B6055] focus:border-[#A84B2E] transition-colors"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={authSubmitting}
+              className="w-full min-h-11 py-2.5 rounded-lg bg-[#A84B2E] text-[#FDFBF7] font-sans text-sm font-semibold hover:bg-[#8E3D24] active:bg-[#7A331D] transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2"
+            >
+              {authSubmitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+              <span>{authSubmitting ? "Memverifikasi..." : "Masuk"}</span>
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  const pendingNotes = notes.filter((n) => n.pending);
+  const approvedNotes = notes.filter((n) => !n.pending);
+  const filteredPending = pendingNotes.filter((n) => matchesQuery(n, pendingSearch));
+  const filteredApproved = approvedNotes.filter((n) => matchesQuery(n, approvedSearch));
 
   return (
-    <div
-      className="min-h-screen py-10 px-4 sm:px-6"
-      style={{
-        backgroundColor: "#FAF6EF",
-        backgroundImage:
-          "radial-gradient(ellipse 900px 420px at 50% -12%, rgba(217,119,87,0.08), transparent)",
-      }}
-    >
+    <main className="min-h-screen py-10 px-4 sm:px-6 bg-[#FAF6EF]">
       <div className="max-w-2xl mx-auto">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 mb-6">
+        <header className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-full bg-[#F6F0E6] flex items-center justify-center shrink-0">
-              <ClipboardCheck className="w-5 h-5 text-[#D97757]" strokeWidth={2} />
+            <div className="w-11 h-11 rounded-full bg-[#F6F0E6] border border-[#E2D7C6] flex items-center justify-center shrink-0">
+              <ClipboardCheck className="w-5 h-5 text-[#A84B2E]" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
-              <h1 className="font-heading text-2xl font-bold text-[#1A202C] tracking-tight">
+              <h1 className="font-heading text-2xl font-bold text-[#1C1917] tracking-tight">
                 Tinjau Kenangan
               </h1>
-              <p className="font-sans text-sm text-[#718096] mt-1">
+              <p className="font-sans text-sm text-[#5C5044] mt-1">
                 Setujui, edit, atau hapus pesan sebelum maupun sesudah tampil di papan publik.
               </p>
             </div>
           </div>
-          <button
-            onClick={loadNotes}
-            disabled={loading}
-            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#EAE0D4] bg-white font-sans text-xs text-[#718096] hover:text-[#D97757] hover:border-[#D97757]/40 transition-colors disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={2} />
-            Muat ulang
-          </button>
-        </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={loadNotes}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-lg border border-[#D4C5B0] bg-white font-sans text-sm font-medium text-[#3D352E] hover:text-[#A84B2E] hover:border-[#A84B2E] transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} strokeWidth={2} aria-hidden="true" />
+              <span>Muat ulang</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-lg border border-[#D4C5B0] bg-white font-sans text-sm font-medium text-[#3D352E] hover:text-[#9B1C1C] hover:border-[#9B1C1C] transition-colors"
+            >
+              <LogOut className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+              <span>Keluar</span>
+            </button>
+          </div>
+        </header>
 
-        {/* Ringkasan */}
-        <div className="flex gap-3 mb-6">
-          <div className="flex-1 flex items-center gap-3 bg-white rounded-xl border border-[#EAE0D4] px-4 py-3">
+        <div className="grid grid-cols-2 gap-3 mb-6">
+          <div className="flex items-center gap-3 bg-white rounded-xl border border-[#E2D7C6] px-4 py-3">
             <div className="w-9 h-9 rounded-lg bg-[#FBEDE3] flex items-center justify-center shrink-0">
-              <Clock className="w-4 h-4 text-[#C1613C]" strokeWidth={2} />
+              <Clock className="w-4 h-4 text-[#A84B2E]" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
-              <p className="font-heading text-lg font-bold text-[#1A202C] leading-none">
+              <p className="font-heading text-lg font-bold text-[#1C1917] leading-none tabular-nums">
                 {pendingNotes.length}
               </p>
-              <p className="font-sans text-xs text-[#8C7060] mt-0.5">Menunggu</p>
+              <p className="font-sans text-xs text-[#5C5044] mt-1">Menunggu</p>
             </div>
           </div>
-          <div className="flex-1 flex items-center gap-3 bg-white rounded-xl border border-[#EAE0D4] px-4 py-3">
+          <div className="flex items-center gap-3 bg-white rounded-xl border border-[#E2D7C6] px-4 py-3">
             <div className="w-9 h-9 rounded-lg bg-[#E9F0EA] flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-4 h-4 text-[#5F8265]" strokeWidth={2} />
+              <CheckCircle2 className="w-4 h-4 text-[#2D6A4F]" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
-              <p className="font-heading text-lg font-bold text-[#1A202C] leading-none">
+              <p className="font-heading text-lg font-bold text-[#1C1917] leading-none tabular-nums">
                 {approvedNotes.length}
               </p>
-              <p className="font-sans text-xs text-[#8C7060] mt-0.5">Tampil di papan</p>
+              <p className="font-sans text-xs text-[#5C5044] mt-1">Tampil di papan</p>
             </div>
           </div>
         </div>
 
-        {/* Error banner */}
         {error && (
-          <div className="flex items-center gap-2 rounded-lg bg-[#FBEAE8] border border-[#F0C4BE] text-[#A4161A] px-4 py-3 text-sm font-sans mb-6">
-            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={2} />
-            {error}
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-lg bg-[#FBEAE8] border border-[#E5B4AE] text-[#9B1C1C] px-4 py-3 text-sm font-sans mb-6"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>{error}</span>
           </div>
         )}
 
         {loading && (
-          <div className="flex items-center gap-2 text-sm font-sans text-[#A09080] mb-5">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            Memuat pesan...
+          <div role="status" className="flex items-center gap-2 text-sm font-sans text-[#5C5044] mb-5">
+            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            <span>Memuat pesan...</span>
           </div>
         )}
 
-        {/* ── Menunggu persetujuan ── */}
         <section className="mb-8">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2">
-              <h2 className="font-heading text-base font-bold text-[#1A202C]">Menunggu Persetujuan</h2>
-              <span className="inline-flex items-center justify-center min-w-[1.4rem] h-5 px-1.5 rounded-full bg-[#C1613C] text-white font-sans text-[11px] font-semibold">
+              <h2 className="font-heading text-base font-bold text-[#1C1917]">
+                Menunggu Persetujuan
+              </h2>
+              <span className="inline-flex items-center justify-center min-w-[1.5rem] h-6 px-2 rounded-full bg-[#A84B2E] text-[#FDFBF7] font-sans text-xs font-semibold tabular-nums">
                 {pendingNotes.length}
               </span>
             </div>
             <SearchBox
+              label="Cari pesan menunggu"
               value={pendingSearch}
               onChange={setPendingSearch}
               placeholder="Cari pesan atau nama..."
@@ -332,9 +429,9 @@ export default function AdminNotesPage() {
           </div>
 
           {!loading && pendingNotes.length === 0 && (
-            <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-[#EAE0D4] bg-white/60 px-4 py-5 font-sans text-sm text-[#A09080]">
-              <Inbox className="w-5 h-5 shrink-0" strokeWidth={1.5} />
-              Tidak ada pesan yang menunggu saat ini.
+            <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-[#D4C5B0] bg-white px-4 py-5 font-sans text-sm text-[#5C5044]">
+              <Inbox className="w-5 h-5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <span>Tidak ada pesan yang menunggu saat ini.</span>
             </div>
           )}
 
@@ -343,10 +440,10 @@ export default function AdminNotesPage() {
           )}
 
           <ul className="flex flex-col gap-3">
-            {filteredPending.map(note => (
+            {filteredPending.map((note) => (
               <li
                 key={note.id}
-                className="bg-white rounded-xl border-l-4 border-[#D97757] shadow-sm hover:shadow-md transition-shadow px-5 py-4"
+                className="bg-white rounded-xl border border-[#E2D7C6] shadow-xs px-5 py-4"
               >
                 {editingId === note.id ? (
                   <EditForm
@@ -366,21 +463,40 @@ export default function AdminNotesPage() {
                   />
                 ) : (
                   <>
-                    <p className="font-hand text-lg text-[#2D2418] leading-snug mb-2">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="inline-flex items-center gap-1 rounded-xs bg-[#FBEDE3] text-[#A84B2E] px-2 py-0.5 font-sans text-xs font-semibold">
+                        Menunggu
+                      </span>
+                      <span className="font-sans text-xs text-[#5C5044]">
+                        {new Date(note.createdAt).toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                    <p className="font-hand text-xl text-[#1C1917] leading-snug mb-2">
                       {highlightMatch(note.message, pendingSearch)}
                     </p>
-                    <p className="font-sans text-xs text-[#8C7060] mb-3">
-                      — {highlightMatch(note.name, pendingSearch)} ·{" "}
-                      {new Date(note.createdAt).toLocaleString("id-ID")}
+                    <p className="font-sans text-xs font-medium text-[#5C5044] mb-3">
+                      Dari {highlightMatch(note.name, pendingSearch)}
                     </p>
-                    <div className="flex items-center gap-2">
-                      <ActionButton color="#2D6A4F" onClick={() => handleApprove(note.id)} icon={<Check className="w-3.5 h-3.5" />}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ActionButton
+                        color="#2D6A4F"
+                        onClick={() => handleApprove(note.id)}
+                        icon={<Check className="w-4 h-4" aria-hidden="true" />}
+                      >
                         Setujui
                       </ActionButton>
-                      <ActionButton color="#6B5540" onClick={() => startEdit(note)} icon={<Pencil className="w-3.5 h-3.5" />}>
+                      <ActionButton
+                        color="#5C5044"
+                        onClick={() => startEdit(note)}
+                        icon={<Pencil className="w-4 h-4" aria-hidden="true" />}
+                      >
                         Edit
                       </ActionButton>
-                      <ActionButton color="#A4161A" onClick={() => setConfirmingDeleteId(note.id)} icon={<Trash2 className="w-3.5 h-3.5" />}>
+                      <ActionButton
+                        color="#9B1C1C"
+                        onClick={() => setConfirmingDeleteId(note.id)}
+                        icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
+                      >
                         Tolak
                       </ActionButton>
                     </div>
@@ -391,16 +507,18 @@ export default function AdminNotesPage() {
           </ul>
         </section>
 
-        {/* ── Sudah tampil di papan ── */}
         <section>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2">
-              <h2 className="font-heading text-base font-bold text-[#1A202C]">Sudah Tampil di Papan</h2>
-              <span className="inline-flex items-center justify-center min-w-[1.4rem] h-5 px-1.5 rounded-full bg-[#5F8265] text-white font-sans text-[11px] font-semibold">
+              <h2 className="font-heading text-base font-bold text-[#1C1917]">
+                Sudah Tampil di Papan
+              </h2>
+              <span className="inline-flex items-center justify-center min-w-[1.5rem] h-6 px-2 rounded-full bg-[#2D6A4F] text-[#FDFBF7] font-sans text-xs font-semibold tabular-nums">
                 {approvedNotes.length}
               </span>
             </div>
             <SearchBox
+              label="Cari pesan yang sudah tampil"
               value={approvedSearch}
               onChange={setApprovedSearch}
               placeholder="Cari pesan atau nama..."
@@ -408,9 +526,9 @@ export default function AdminNotesPage() {
           </div>
 
           {!loading && approvedNotes.length === 0 && (
-            <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-[#EAE0D4] bg-white/60 px-4 py-5 font-sans text-sm text-[#A09080]">
-              <ClipboardList className="w-5 h-5 shrink-0" strokeWidth={1.5} />
-              Belum ada pesan yang tampil.
+            <div className="flex items-center gap-2.5 rounded-lg border border-dashed border-[#D4C5B0] bg-white px-4 py-5 font-sans text-sm text-[#5C5044]">
+              <ClipboardList className="w-5 h-5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <span>Belum ada pesan yang tampil.</span>
             </div>
           )}
 
@@ -419,10 +537,10 @@ export default function AdminNotesPage() {
           )}
 
           <ul className="flex flex-col gap-3">
-            {filteredApproved.map(note => (
+            {filteredApproved.map((note) => (
               <li
                 key={note.id}
-                className="bg-white rounded-xl border-l-4 border-[#7A9B7E] shadow-sm hover:shadow-md transition-shadow px-5 py-4"
+                className="bg-white rounded-xl border border-[#E2D7C6] shadow-xs px-5 py-4"
               >
                 {editingId === note.id ? (
                   <EditForm
@@ -442,18 +560,33 @@ export default function AdminNotesPage() {
                   />
                 ) : (
                   <>
-                    <p className="font-hand text-lg text-[#2D2418] leading-snug mb-2">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="inline-flex items-center gap-1 rounded-xs bg-[#E9F0EA] text-[#2D6A4F] px-2 py-0.5 font-sans text-xs font-semibold">
+                        Tampil
+                      </span>
+                      <span className="font-sans text-xs text-[#5C5044]">
+                        {new Date(note.createdAt).toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                    <p className="font-hand text-xl text-[#1C1917] leading-snug mb-2">
                       {highlightMatch(note.message, approvedSearch)}
                     </p>
-                    <p className="font-sans text-xs text-[#8C7060] mb-3">
-                      — {highlightMatch(note.name, approvedSearch)} ·{" "}
-                      {new Date(note.createdAt).toLocaleString("id-ID")}
+                    <p className="font-sans text-xs font-medium text-[#5C5044] mb-3">
+                      Dari {highlightMatch(note.name, approvedSearch)}
                     </p>
-                    <div className="flex items-center gap-2">
-                      <ActionButton color="#6B5540" onClick={() => startEdit(note)} icon={<Pencil className="w-3.5 h-3.5" />}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ActionButton
+                        color="#5C5044"
+                        onClick={() => startEdit(note)}
+                        icon={<Pencil className="w-4 h-4" aria-hidden="true" />}
+                      >
                         Edit
                       </ActionButton>
-                      <ActionButton color="#A4161A" onClick={() => setConfirmingDeleteId(note.id)} icon={<Trash2 className="w-3.5 h-3.5" />}>
+                      <ActionButton
+                        color="#9B1C1C"
+                        onClick={() => setConfirmingDeleteId(note.id)}
+                        icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
+                      >
                         Hapus
                       </ActionButton>
                     </div>
@@ -464,51 +597,64 @@ export default function AdminNotesPage() {
           </ul>
         </section>
       </div>
-    </div>
+    </main>
   );
 }
 
-// Kotak pencarian kecil dengan ikon + tombol clear, dipakai di kedua section.
 function SearchBox({
+  label,
   value,
   onChange,
   placeholder,
 }: {
+  label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
 }) {
+  const inputId = useId();
   return (
-    <div className="relative w-full sm:w-60">
-      <Search className="w-4 h-4 text-[#C4B49A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+    <div className="relative w-full sm:w-64">
+      <label htmlFor={inputId} className="sr-only">
+        {label}
+      </label>
+      <Search
+        className="w-4 h-4 text-[#5C5044] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+        aria-hidden="true"
+      />
       <input
-        type="text"
+        id={inputId}
+        type="search"
         value={value}
-        onChange={e => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full pl-9 pr-8 py-2 rounded-lg border border-[#EAE0D4] bg-white font-sans text-sm text-[#1A202C] placeholder:text-[#C4B49A] focus:outline-none focus:ring-2 focus:ring-[#D97757]/40 focus:border-[#D97757] transition-colors"
+        className="w-full min-h-11 pl-9 pr-11 py-2 rounded-lg border border-[#D4C5B0] bg-white font-sans text-sm text-[#1C1917] placeholder:text-[#6B6055] focus:border-[#A84B2E] transition-colors"
       />
       {value && (
         <button
           type="button"
           onClick={() => onChange("")}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#C4B49A] hover:text-[#8C7060] transition-colors"
+          aria-label="Hapus kata pencarian"
+          className="absolute right-0.5 top-1/2 -translate-y-1/2 w-10 h-10 inline-flex items-center justify-center text-[#5C5044] hover:text-[#1C1917] transition-colors"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-4 h-4" aria-hidden="true" />
         </button>
       )}
     </div>
   );
 }
 
-// Tampil kalau pencarian gak nemu apa-apa (tapi section-nya sendiri gak kosong).
 function EmptySearchState({ query, onClear }: { query: string; onClear: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-[#EAE0D4] bg-white/60 px-4 py-6 font-sans text-sm text-[#A09080] text-center mb-3">
-      <SearchX className="w-5 h-5" strokeWidth={1.5} />
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-[#D4C5B0] bg-white px-4 py-6 font-sans text-sm text-[#5C5044] text-center mb-3">
+      <SearchX className="w-5 h-5" strokeWidth={1.5} aria-hidden="true" />
       <span>
-        Gak ada hasil untuk &ldquo;{query}&rdquo;.{" "}
-        <button onClick={onClear} className="text-[#D97757] underline hover:text-[#AC5433] transition-colors">
+        Tidak ada hasil untuk &ldquo;{query}&rdquo;.{" "}
+        <button
+          type="button"
+          onClick={onClear}
+          className="min-h-11 px-1 text-[#A84B2E] font-semibold underline underline-offset-4 hover:text-[#8E3D24] transition-colors"
+        >
           Hapus pencarian
         </button>
       </span>
@@ -516,8 +662,6 @@ function EmptySearchState({ query, onClear }: { query: string; onClear: () => vo
   );
 }
 
-// Kotak konfirmasi inline sebelum Tolak/Hapus beneran dieksekusi — muncul
-// menggantikan baris tombol aksi, sama seperti cara EditForm menggantikan isi pesan.
 function ConfirmDelete({
   actionLabel,
   onConfirm,
@@ -529,29 +673,29 @@ function ConfirmDelete({
 }) {
   return (
     <div className="flex items-center gap-2.5 flex-wrap">
-      <span className="font-sans text-xs text-[#6B5540]">
+      <span className="font-sans text-sm text-[#3D352E]">
         Yakin mau {actionLabel.toLowerCase()} pesan ini?
       </span>
       <button
+        type="button"
         onClick={onConfirm}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#A4161A] text-white font-sans text-xs font-medium hover:brightness-110 transition-[filter]"
+        className="inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-md bg-[#9B1C1C] text-[#FDFBF7] font-sans text-sm font-medium hover:bg-[#7F1D1D] transition-colors"
       >
-        <Trash2 className="w-3.5 h-3.5" />
-        Ya, {actionLabel}
+        <Trash2 className="w-4 h-4" aria-hidden="true" />
+        <span>Ya, {actionLabel}</span>
       </button>
       <button
+        type="button"
         onClick={onCancel}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#EAE0D4] text-[#8C7060] font-sans text-xs font-medium hover:bg-[#F6F0E6] transition-colors"
+        className="inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-md border border-[#D4C5B0] text-[#3D352E] font-sans text-sm font-medium hover:bg-[#F6F0E6] transition-colors"
       >
-        <X className="w-3.5 h-3.5" />
-        Batal
+        <X className="w-4 h-4" aria-hidden="true" />
+        <span>Batal</span>
       </button>
     </div>
   );
 }
 
-// Tombol aksi kecil dengan ikon — warnanya beda tiap jenis aksi
-// (hijau = setujui, cokelat = edit, merah = hapus/tolak) supaya cepat dikenali.
 function ActionButton({
   color,
   icon,
@@ -565,17 +709,17 @@ function ActionButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       style={{ backgroundColor: color }}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-white font-sans text-xs font-medium hover:brightness-110 transition-[filter]"
+      className="inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-md text-[#FDFBF7] font-sans text-sm font-medium hover:brightness-110 active:brightness-95 transition-[filter]"
     >
       {icon}
-      {children}
+      <span>{children}</span>
     </button>
   );
 }
 
-// Form edit inline — dipakai baik untuk pesan pending maupun yang sudah tampil.
 function EditForm({
   editMessage,
   editName,
@@ -593,41 +737,58 @@ function EditForm({
   onCancel: () => void;
   onSave: () => void;
 }) {
+  const messageId = useId();
+  const nameId = useId();
   return (
     <div>
+      <label htmlFor={messageId} className="block font-sans text-xs font-semibold text-[#3D352E] mb-1">
+        Isi pesan
+      </label>
       <textarea
+        id={messageId}
         value={editMessage}
-        onChange={e => {
+        onChange={(e) => {
           if (e.target.value.length <= MAX_CHARS) onMessageChange(e.target.value);
         }}
         rows={3}
-        className="w-full px-3 py-2 rounded-md border border-[#EAE0D4] bg-[#FDFBF7] font-sans text-sm text-[#1A202C] resize-none focus:outline-none focus:ring-2 focus:ring-[#D97757]/40 focus:border-[#D97757] transition-colors mb-1"
+        className="w-full px-3 py-2 rounded-md border border-[#D4C5B0] bg-[#FDFBF7] font-sans text-sm text-[#1C1917] resize-none focus:border-[#A84B2E] transition-colors mb-1"
       />
-      <div className="text-right font-sans text-[11px] text-[#C4B49A] mb-2.5">
+      <div className="text-right font-sans text-xs text-[#5C5044] mb-2.5 tabular-nums">
         {editMessage.length} / {MAX_CHARS}
       </div>
+      <label htmlFor={nameId} className="block font-sans text-xs font-semibold text-[#3D352E] mb-1">
+        Nama pengirim
+      </label>
       <input
+        id={nameId}
         type="text"
+        maxLength={MAX_NAME_CHARS}
         value={editName}
-        onChange={e => onNameChange(e.target.value)}
-        placeholder="Nama (kosongkan = Anonim)"
-        className="w-full px-3 py-2 rounded-md border border-[#EAE0D4] bg-[#FDFBF7] font-sans text-sm text-[#1A202C] mb-3 focus:outline-none focus:ring-2 focus:ring-[#D97757]/40 focus:border-[#D97757] transition-colors"
+        onChange={(e) => onNameChange(e.target.value.slice(0, MAX_NAME_CHARS))}
+        placeholder="Kosongkan = Anonim"
+        className="w-full min-h-11 px-3 py-2 rounded-md border border-[#D4C5B0] bg-[#FDFBF7] font-sans text-sm text-[#1C1917] placeholder:text-[#6B6055] mb-3 focus:border-[#A84B2E] transition-colors"
       />
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
+          type="button"
           onClick={onSave}
           disabled={editSaving || !editMessage.trim()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#C1613C] text-white font-sans text-xs font-medium hover:bg-[#AC5433] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-md bg-[#A84B2E] text-[#FDFBF7] font-sans text-sm font-medium hover:bg-[#8E3D24] transition-colors disabled:opacity-50"
         >
-          {editSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-          {editSaving ? "Menyimpan..." : "Simpan"}
+          {editSaving ? (
+            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Save className="w-4 h-4" aria-hidden="true" />
+          )}
+          <span>{editSaving ? "Menyimpan..." : "Simpan"}</span>
         </button>
         <button
+          type="button"
           onClick={onCancel}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#EAE0D4] text-[#8C7060] font-sans text-xs font-medium hover:bg-[#F6F0E6] transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-11 px-4 py-2 rounded-md border border-[#D4C5B0] text-[#3D352E] font-sans text-sm font-medium hover:bg-[#F6F0E6] transition-colors"
         >
-          <X className="w-3.5 h-3.5" />
-          Batal
+          <X className="w-4 h-4" aria-hidden="true" />
+          <span>Batal</span>
         </button>
       </div>
     </div>

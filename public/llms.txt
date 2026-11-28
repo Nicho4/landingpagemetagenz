@@ -1,0 +1,15 @@
+# MetaGenz Bukit Carmel
+
+> MetaGenz (Metanoia Generationz) adalah komunitas youth resmi dari GBT Bukit Carmel di Surabaya. Ibadah pemuda diadakan setiap hari Sabtu pukul 18.30 WIB (opengate 18.00 WIB) di Jl. Kupang Jaya No.102, Simomulyo, Kec. Sukomanunggal, Surabaya, Jawa Timur 60281.
+
+## Informasi Utama
+- [Halaman Utama](https://metagenzbukitcarmel.vercel.app/): Profil MetaGenz, jadwal ibadah Sabtu, program komunitas, sejarah 2018-2021+, galeri foto, highlight reel, testimoni jemaat, visi misi, Dinding Kenangan, dan FAQ.
+- [Ringkasan Lengkap untuk AI](https://metagenzbukitcarmel.vercel.app/llms-full.txt): Seluruh detail faktual MetaGenz dalam satu dokumen teks.
+- [Lokasi Google Maps](https://maps.app.goo.gl/YZFLxaPUyzh1UWrT8?g_st=aw): GBT Bukit Carmel, Jl. Kupang Jaya No.102, Simomulyo, Sukomanunggal, Surabaya 60281.
+- [Instagram Resmi @metagenz](https://www.instagram.com/metagenz/): Pengumuman event, jadwal, dan kontak langsung pengurus.
+- [Highlight Reel Youth Camp 2026 (YouTube)](https://youtu.be/6AsZGKh5qcw): Video cuplikan 47 detik kegiatan Youth Camp 2026.
+
+## Jadwal & Akses
+- Jadwal rutin: Setiap Sabtu, pukul 18.30 WIB (pintu dibuka pukul 18.00 WIB).
+- Biaya & pendaftaran: Gratis dan terbuka untuk Gen Z Surabaya tanpa perlu mendaftar untuk ibadah rutin Sabtu.
+- Pembaruan terakhir: 27 November 2026.

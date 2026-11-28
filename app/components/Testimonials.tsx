@@ -1,21 +1,29 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { useRef } from "react";
+import {
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "motion/react";
+import Image from "next/image";
 import { Fastener, type FastenerType } from "./ui/Fastener";
+import { InkUnderline } from "./ui/ScrapbookGraphics";
+
+const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
 
 interface Testimonial {
   quote: string;
   author: string;
-  role: string;
   initials: string;
   rotate: number;
-  width: string;
-  marginTop?: string;
+  gridClass: string;
   fastener: FastenerType;
   fastenerColor: string;
   fastenerClass: string;
   featured?: boolean;
-  badge?: string;
 }
 
 const testimonials: Testimonial[] = [
@@ -23,10 +31,9 @@ const testimonials: Testimonial[] = [
     quote:
       "Dulu sering merasa alone dan nggak punya tujuan. Di MetaGenz aku ketemu teman-teman yang dengerin keluh kesah tanpa ngehakimi. Truly a second home.",
     author: "Hellen",
-    role:'',
     initials: "H",
-    rotate: -2,
-    width: "md:w-[44%]",
+    rotate: -1.8,
+    gridClass: "md:col-span-1 lg:col-span-6",
     fastener: "tape",
     fastenerColor: "#D97757",
     fastenerClass: "-top-3 left-10",
@@ -35,82 +42,121 @@ const testimonials: Testimonial[] = [
     quote:
       "Ibadahnya asik. Khotbahnya related sama apa yang lagi dihadapin di kampus dan tempat kerja.",
     author: "Grace",
-    role:'',
     initials: "G",
-    rotate: 2.5,
-    width: "md:w-[44%]",
-    marginTop: "md:mt-14",
+    rotate: 1.8,
+    gridClass: "md:col-span-1 lg:col-span-6 lg:mt-8",
     fastener: "pin",
     fastenerColor: "#D97757",
     fastenerClass: "-top-3 left-9",
   },
   {
-    quote:
-      "MetaGenz ngajarin aku bahwa iman bukan soal kesempurnaan. .",
+    quote: "MetaGenz ngajarin aku bahwa iman bukan soal kesempurnaan.",
     author: "Nicho",
-    role:'',
     initials: "N",
-    rotate: -1.2,
-    width: "md:w-[60%]",
+    rotate: -1.1,
+    gridClass: "md:col-span-2 lg:col-span-7 lg:col-start-2",
     fastener: "paperclip",
-    fastenerColor: "#A09080",
+    fastenerColor: "#8C7B6B",
     fastenerClass: "-top-5 left-8",
     featured: true,
-    
   },
 ];
 
 export function Testimonials() {
+  const sectionRef = useRef<HTMLElement>(null);
   const shouldReduceMotion = useReducedMotion();
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 110,
+    damping: 22,
+    restDelta: 0.001,
+  });
+
+  const topPhotoY = useTransform(smoothScroll, [0, 1], [18, -20]);
+  const bottomPhotoY = useTransform(smoothScroll, [0, 1], [-16, 18]);
 
   const cardVariants = {
     hidden: shouldReduceMotion
       ? { opacity: 0 }
-      : { opacity: 0, y: 36, scale: 0.94 },
+      : { opacity: 0, y: 34, scale: 0.94, rotate: 0 },
     visible: (rotate: number) =>
       shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1, rotate },
   };
 
   const fastenerVariants = {
-    hidden: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.2, y: -12 },
+    hidden: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.25, y: -14 },
     visible: shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 },
   };
 
   return (
-    <section className="relative py-16 md:py-24 bg-[#FDFBF7] overflow-hidden">
-      {/* faint notebook dot-grid, fades toward the edges */}
-      <div
-        aria-hidden
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage: "radial-gradient(rgba(160,144,128,0.4) 1px, transparent 1px)",
-          backgroundSize: "26px 26px",
-          WebkitMaskImage:
-            "radial-gradient(ellipse 70% 55% at 50% 35%, black 35%, transparent 85%)",
-          maskImage:
-            "radial-gradient(ellipse 70% 55% at 50% 35%, black 35%, transparent 85%)",
-        }}
-      />
+    <section
+      ref={sectionRef}
+      className="relative py-16 md:py-24 bg-gradient-to-b from-[#FDFBF7] via-[#FAF6EE] to-[#F6F0E6] overflow-x-clip"
+    >
+      <div className="container mx-auto px-5 sm:px-6 relative">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12 md:mb-16">
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-60px" }}
+            transition={{ duration: 0.6, ease: EASE_EDITORIAL }}
+          >
+            <p className="font-hand text-[#A84B2E] text-2xl mb-2">
+              Kata mereka
+            </p>
+            <h2 className="font-heading text-[clamp(2rem,4.5vw,3.15rem)] font-bold text-[#1C1917] leading-[1.12]">
+              Cerita{" "}
+              <span className="relative italic font-normal inline-block">
+                Nyata.
+                <InkUnderline className="absolute left-0 -bottom-2 w-full h-3" delay={0.3} />
+              </span>
+            </h2>
+          </motion.div>
 
-      <div className="container mx-auto px-6 relative">
-        <motion.div
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-          className="mb-12 md:mb-16"
-        >
-          <p className="font-hand text-[#D97757] text-xl md:text-2xl mb-2">
-            ✦ Kata mereka
-          </p>
-          <h2 className="font-heading text-3xl md:text-4xl lg:text-5xl font-bold text-[#1A202C] leading-tight">
-            Cerita <span className="italic font-normal">Nyata.</span>
-          </h2>
-        </motion.div>
+          {/* Real pinned fellowship snapshot paired with testimonials */}
+          <motion.div
+            style={shouldReduceMotion ? undefined : { y: topPhotoY }}
+            className="hidden md:block will-change-transform"
+          >
+            <motion.figure
+              initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.92, rotate: 6 }}
+              whileInView={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, rotate: 3 }}
+              viewport={{ once: true, margin: "-50px" }}
+              transition={{ type: "spring", stiffness: 130, damping: 18 }}
+              whileHover={
+                shouldReduceMotion
+                  ? undefined
+                  : { rotate: 0, y: -5, scale: 1.04, transition: { type: "spring", stiffness: 280, damping: 20 } }
+              }
+              className="relative w-44 lg:w-48 bg-white p-2 pb-4 border border-[#E2D7C6] shadow-md"
+            >
+              <span
+                aria-hidden="true"
+                className="absolute -top-2.5 left-1/2 -translate-x-1/2 w-12 h-4 bg-[#D97757]/45 -rotate-2 z-10"
+              />
+              <div className="relative aspect-[4/3] overflow-hidden bg-[#EAE0D0]">
+                <Image
+                  src="/Images/memories12.webp"
+                  alt="Kebersamaan fellowship anak muda MetaGenz GBT Bukit Carmel"
+                  fill
+                  sizes="192px"
+                  className="object-cover"
+                />
+              </div>
+              <figcaption className="font-hand text-[#5C5044] text-sm text-center mt-1.5">
+                hangout &amp; fellowship
+              </figcaption>
+            </motion.figure>
+          </motion.div>
+        </div>
 
-        <div className="flex flex-wrap gap-6 md:gap-8 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6 md:gap-8 items-start">
           {testimonials.map((item, index) => (
-            <motion.div
+            <motion.figure
               key={item.author}
               custom={item.rotate}
               variants={cardVariants}
@@ -119,24 +165,26 @@ export function Testimonials() {
               whileHover={
                 shouldReduceMotion
                   ? undefined
-                  : { rotate: 0, y: -6, transition: { type: "spring", stiffness: 300, damping: 18 } }
+                  : {
+                      rotate: 0,
+                      y: -7,
+                      boxShadow: "0 20px 36px -14px rgba(28, 25, 23, 0.2)",
+                      transition: { type: "spring", stiffness: 300, damping: 18 },
+                    }
               }
-              viewport={{ once: true }}
-              transition={{ type: "spring", stiffness: 120, damping: 15, delay: index * 0.15 }}
-              className={`relative bg-white shadow-md p-6 md:p-8 w-full ${item.width} ${item.marginTop ?? ""}`}
+              viewport={{ once: true, margin: "-50px" }}
+              transition={{ type: "spring", stiffness: 120, damping: 16, delay: index * 0.14 }}
+              className={`relative bg-white border border-[#E2D7C6] shadow-md p-6 md:p-8 ${item.gridClass}`}
             >
-              {/* paper grain overlay — filter global "paper-grain-dark",
-                  didefinisikan sekali di page.tsx, dipakai bareng-bareng
-                  di sini, Connect.tsx, dan HighlightReel.tsx */}
               <div
-                aria-hidden
+                aria-hidden="true"
                 className="absolute inset-0 pointer-events-none mix-blend-multiply"
                 style={{ filter: "url(#paper-grain-dark)" }}
               />
 
-              {/* fastener: tape / pin / paperclip, snaps down just after the card lands */}
+              {/* Fastener snaps onto the card one beat after the card lands */}
               <motion.div
-                aria-hidden
+                aria-hidden="true"
                 className={`absolute z-20 ${item.fastenerClass}`}
                 variants={fastenerVariants}
                 initial="hidden"
@@ -144,66 +192,87 @@ export function Testimonials() {
                 viewport={{ once: true }}
                 transition={{
                   type: "spring",
-                  stiffness: 480,
-                  damping: 13,
-                  delay: index * 0.15 + 0.35,
+                  stiffness: 460,
+                  damping: 14,
+                  delay: index * 0.14 + 0.3,
                 }}
               >
                 <Fastener type={item.fastener} color={item.fastenerColor} />
               </motion.div>
 
-              {/* featured ribbon, explains why this card runs wider */}
-              {item.featured && item.badge && (
-                <motion.div
-                  initial={{ opacity: 0, y: -6 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.55, duration: 0.4 }}
-                  className="absolute -top-3 right-6 md:right-10 rotate-3 bg-[#1A202C] text-[#FDFBF7] text-[11px] font-sans tracking-wide px-3 py-1 shadow-md z-20"
-                >
-                  ✦ {item.badge}
-                </motion.div>
-              )}
-
               <div className="relative z-10">
                 <span
-                  aria-hidden
+                  aria-hidden="true"
                   className="absolute -top-4 -left-1 font-serif text-7xl md:text-8xl leading-none select-none"
-                  style={{ color: item.fastenerColor, opacity: 0.14 }}
+                  style={{ color: item.fastenerColor, opacity: 0.16 }}
                 >
-                  “
+                  &ldquo;
                 </span>
 
-                <p
-                  className={`relative font-serif italic leading-relaxed text-[#2D3748] mb-6 ${
-                    item.featured ? "text-lg md:text-xl lg:text-2xl" : "text-lg md:text-xl"
+                <blockquote
+                  className={`relative font-serif italic leading-relaxed text-[#3D352E] mb-6 ${
+                    item.featured ? "text-xl md:text-2xl" : "text-lg md:text-xl"
                   }`}
                 >
                   {item.quote}
-                </p>
+                </blockquote>
 
-                <div className="flex items-center gap-3 border-t border-[#E2D8CC] pt-4">
+                <figcaption className="flex items-center gap-3 border-t border-[#E2D7C6] pt-4">
                   <div
+                    aria-hidden="true"
                     className="w-10 h-10 shrink-0 rounded-full border-2 border-dashed flex items-center justify-center font-hand text-lg"
                     style={{
-                      borderColor: `${item.fastenerColor}66`,
-                      backgroundColor: `${item.fastenerColor}14`,
-                      color: "#1A202C",
+                      borderColor: `${item.fastenerColor}80`,
+                      backgroundColor: `${item.fastenerColor}16`,
+                      color: "#1C1917",
                       transform: `rotate(${item.rotate > 0 ? -6 : 6}deg)`,
                     }}
                   >
                     {item.initials}
                   </div>
-                  <div>
-                    <p className="font-hand text-[#1A202C] text-xl leading-none">
-                      {item.author}
-                    </p>
-                    <p className="font-sans text-[#A09080] text-sm mt-1">{item.role}</p>
-                  </div>
-                </div>
+                  <p className="font-hand text-[#1C1917] text-2xl leading-none">
+                    {item.author}
+                  </p>
+                </figcaption>
               </div>
-            </motion.div>
+            </motion.figure>
           ))}
+
+          {/* Second real community polaroid tucked beside the bottom featured quote on desktop */}
+          <motion.div
+            style={shouldReduceMotion ? undefined : { y: bottomPhotoY }}
+            className="md:col-span-2 lg:col-span-3 w-full max-w-[240px] mx-auto lg:mx-0 lg:mt-4 will-change-transform"
+          >
+            <motion.figure
+              initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.92, rotate: -6 }}
+              whileInView={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, rotate: -2.5 }}
+              viewport={{ once: true, margin: "-50px" }}
+              transition={{ type: "spring", stiffness: 130, damping: 18, delay: 0.12 }}
+              whileHover={
+                shouldReduceMotion
+                  ? undefined
+                  : { rotate: 0, y: -5, scale: 1.04, transition: { type: "spring", stiffness: 280, damping: 20 } }
+              }
+              className="relative bg-white p-2.5 pb-4 border border-[#E2D7C6] shadow-md"
+            >
+              <span
+                aria-hidden="true"
+                className="absolute -top-2.5 right-6 w-11 h-4 bg-[#B8A389]/55 rotate-3 z-10"
+              />
+              <div className="relative aspect-[4/3] overflow-hidden bg-[#EAE0D0]">
+                <Image
+                  src="/Images/memories27.webp"
+                  alt="Foto jemaat muda MetaGenz di ruang ibadah GBT Bukit Carmel Surabaya"
+                  fill
+                  sizes="240px"
+                  className="object-cover"
+                />
+              </div>
+              <figcaption className="font-hand text-[#5C5044] text-sm text-center mt-1.5">
+                rumah kedua kita
+              </figcaption>
+            </motion.figure>
+          </motion.div>
         </div>
       </div>
     </section>

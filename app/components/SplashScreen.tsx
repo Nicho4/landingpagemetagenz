@@ -1,26 +1,48 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { InkCrossEmblem } from "./ui/ScrapbookGraphics";
 
-// Key sessionStorage buat nandain "splash udah pernah keliatan di tab/sesi
-// browser ini". sessionStorage (bukan localStorage) sengaja dipilih supaya
-// splash tetap tampil lagi kalau orang buka tab baru atau sesi browser baru
-// — cuma nggak keulang-ulang tiap kali orang scroll/navigasi balik ke
-// halaman ini DALAM sesi yang sama.
+const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const;
+
+// Persist per browser tab session so returning within the same tab skips the splash.
 const SPLASH_SEEN_KEY = "metagenz-splash-seen";
 
 export function SplashScreen() {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const prefersReducedMotion = useReducedMotion();
+
+  const markSeen = useCallback(() => {
+    try {
+      sessionStorage.setItem(SPLASH_SEEN_KEY, "1");
+    } catch {
+      // Ignore storage errors in restricted private browsing modes.
+    }
+  }, []);
+
+  const handleSkip = useCallback(() => {
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    setStep(2);
+
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const exitDuration = reduced ? 120 : 900;
+
+    const tDone = setTimeout(() => {
+      setStep(3);
+      document.body.style.overflow = "";
+      document.documentElement.style.overflow = "";
+      markSeen();
+    }, exitDuration);
+
+    timersRef.current = [tDone];
+  }, [markSeen]);
 
   useEffect(() => {
-    // Cek dulu apakah splash-nya udah pernah diputer di sesi ini. Kalau
-    // sudah, langsung skip total — nggak kunci scroll, nggak jalanin timer
-    // 7.5 detik sama sekali. try/catch jaga-jaga kalau sessionStorage
-    // diblokir (mode private/incognito ketat di sebagian browser bisa
-    // nolak akses storage) — kalau gagal dibaca, anggap aja belum pernah
-    // lihat, splash tetap jalan seperti biasa (bukan bug fatal).
     let alreadySeen = false;
     try {
       alreadySeen = sessionStorage.getItem(SPLASH_SEEN_KEY) === "1";
@@ -29,89 +51,92 @@ export function SplashScreen() {
     }
 
     if (alreadySeen) {
-      setStep(3);
-      return;
+      let active = true;
+      Promise.resolve().then(() => {
+        if (active) setStep(3);
+      });
+      return () => {
+        active = false;
+      };
     }
 
-    const t1 = setTimeout(() => setStep(1), 500);
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
 
-    // Splash mulai keluar
-    const t2 = setTimeout(() => setStep(2), 6500);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const showDelay = reduced ? 50 : 350;
+    const exitStart = reduced ? 3200 : 6000;
+    const removeAt = reduced ? 3350 : 6950;
 
-    // Hapus splash dari DOM
+    const t1 = setTimeout(() => setStep(1), showDelay);
+    const t2 = setTimeout(() => setStep(2), exitStart);
     const t3 = setTimeout(() => {
       setStep(3);
       document.body.style.overflow = "";
       document.documentElement.style.overflow = "";
-      try {
-        sessionStorage.setItem(SPLASH_SEEN_KEY, "1");
-      } catch {
-        // Gagal disimpan cuma berarti splash bakal muncul lagi di
-        // kunjungan berikutnya — tidak fatal, aman diabaikan.
-      }
-    }, 7500);
+      markSeen();
+    }, removeAt);
 
     timersRef.current = [t1, t2, t3];
-
-    document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
 
     return () => {
       timersRef.current.forEach(clearTimeout);
       document.body.style.overflow = "";
       document.documentElement.style.overflow = "";
     };
-  }, []);
+  }, [markSeen]);
 
-  const handleSkip = () => {
-    // Batalkan semua timer bawaan yang masih berjalan
-    timersRef.current.forEach(clearTimeout);
-
-    // Langsung mulai animasi keluar
-    setStep(2);
-
-    // Setelah animasi keluar selesai (durasi sama dengan transition di bawah), hapus dari DOM
-    setTimeout(() => {
-      setStep(3);
-      document.body.style.overflow = "";
-      document.documentElement.style.overflow = "";
-      try {
-        sessionStorage.setItem(SPLASH_SEEN_KEY, "1");
-      } catch {
-        // sama seperti di atas, aman diabaikan
-      }
-    }, 1000);
-  };
+  useEffect(() => {
+    if (step === 3) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleSkip();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [step, handleSkip]);
 
   if (step === 3) return null;
 
   return (
     <motion.div
-      initial={{ y: 0 }}
-      animate={{ y: step === 2 ? "-100%" : 0 }}
-      transition={{ duration: 1.0, ease: [0.76, 0, 0.24, 1] }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#FDFBF7] px-8"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ayat pembuka MetaGenz"
+      initial={{ y: 0, opacity: 1 }}
+      animate={
+        prefersReducedMotion
+          ? { opacity: step === 2 ? 0 : 1 }
+          : { y: step === 2 ? "-100%" : 0 }
+      }
+      transition={{ duration: prefersReducedMotion ? 0.15 : 0.9, ease: [0.76, 0, 0.24, 1] }}
+      className="fixed inset-0 z-[100] flex items-center justify-center px-6 sm:px-8 overflow-hidden"
+      style={{
+        background:
+          "radial-gradient(ellipse 85% 75% at 50% 45%, #FDFBF7 0%, #FAF5EC 58%, #F3EADF 100%)",
+      }}
     >
-      {/* Subtle warm texture dots */}
-      <div
-        className="absolute inset-0 opacity-[0.03]"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, #1A1A1A 1px, transparent 1px)",
-          backgroundSize: "32px 32px",
-        }}
-      />
+      {step !== 2 && (
+        <motion.p
+          initial={prefersReducedMotion ? false : { opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, delay: 0.15, ease: EASE_EDITORIAL }}
+          className="absolute top-7 sm:top-10 left-1/2 -translate-x-1/2 font-sans text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5C5044] whitespace-nowrap"
+        >
+          MetaGenz · GBT Bukit Carmel
+        </motion.p>
+      )}
 
-      {/* Tombol Skip */}
       {step !== 2 && (
         <motion.button
           type="button"
           onClick={handleSkip}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: { delay: 0.8, duration: 0.8 } }}
-          className="absolute bottom-8 right-8 z-20 font-serif text-sm tracking-wider text-[#1A1A1A]/50 transition-colors hover:text-[#D97757] md:bottom-10 md:right-10"
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0, transition: { delay: prefersReducedMotion ? 0 : 0.45, duration: 0.55 } }}
+          whileHover={prefersReducedMotion ? undefined : { y: -1, scale: 1.03 }}
+          whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+          className="absolute bottom-6 right-6 md:bottom-10 md:right-10 z-20 inline-flex items-center justify-center min-h-11 px-4 rounded-md font-sans text-sm font-semibold text-[#5C5044] border border-[#D4C5B0] bg-white/90 hover:text-[#A84B2E] hover:border-[#A84B2E] active:bg-[#F6F0E6] transition-colors"
         >
-          Lewati →
+          Lewati
         </motion.button>
       )}
 
@@ -120,34 +145,77 @@ export function SplashScreen() {
           {step === 1 && (
             <motion.div
               key="verse1"
-              initial={{ opacity: 0 }}
+              initial={prefersReducedMotion ? false : { opacity: 0 }}
               animate={{
                 opacity: 1,
-                transition: { duration: 1.8, ease: "easeOut" },
+                transition: { duration: prefersReducedMotion ? 0.1 : 0.9, ease: "easeOut" },
               }}
               exit={{
                 opacity: 0,
-                transition: { duration: 1.0, ease: "easeIn" },
+                y: prefersReducedMotion ? 0 : -14,
+                transition: { duration: prefersReducedMotion ? 0.1 : 0.6, ease: "easeIn" },
               }}
-              className="flex flex-col gap-8"
+              className="flex flex-col items-center gap-6"
             >
-              <p className="font-serif italic text-2xl md:text-3xl lg:text-[2.1rem] text-[#1A1A1A] leading-[1.75] md:leading-[1.8]">
-                “Janganlah seorang pun menganggap engkau rendah karena engkau
-                muda. Jadilah teladan bagi orang-orang percaya, dalam
-                perkataanmu, dalam tingkah lakumu, dalam kasihmu, dalam
-                kesetiaanmu dan dalam kesucianmu.”
-              </p>
+              <InkCrossEmblem
+                animateOnMount
+                className="w-12 h-12 sm:w-14 sm:h-14"
+                color="#A84B2E"
+              />
 
-              <div className="flex flex-col items-center gap-2">
-                <div className="h-px w-8 bg-[#D97757]" />
-                <p className="font-serif text-base tracking-wider text-[#D97757] md:text-lg">
+              <motion.blockquote
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.95, delay: 0.25, ease: EASE_EDITORIAL }}
+                className="font-serif italic text-[clamp(1.3rem,3.3vw,2.05rem)] text-[#1C1917] leading-[1.7] md:leading-[1.8]"
+              >
+                &ldquo;Janganlah seorang pun menganggap engkau rendah karena engkau muda. Jadilah teladan bagi orang-orang percaya, dalam perkataanmu, dalam tingkah lakumu, dalam kasihmu, dalam kesetiaanmu dan dalam kesucianmu.&rdquo;
+              </motion.blockquote>
+
+              <div className="flex flex-col items-center gap-2.5">
+                <motion.div
+                  aria-hidden="true"
+                  initial={prefersReducedMotion ? false : { scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.7, delay: 0.55, ease: EASE_EDITORIAL }}
+                  className="h-px w-12 bg-[#D97757] origin-center"
+                />
+                <motion.p
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.65, delay: 0.7, ease: EASE_EDITORIAL }}
+                  className="font-serif text-base md:text-lg font-medium tracking-wide text-[#A84B2E]"
+                >
                   1 Timotius 4:12
-                </p>
+                </motion.p>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
+
+      {/* Real timed loading progress synced to the opening sequence duration */}
+      {step !== 2 && (
+        <div
+          aria-hidden="true"
+          className="absolute bottom-8 sm:bottom-11 left-6 sm:left-10 right-28 sm:right-32 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-56 flex flex-col items-start md:items-center gap-1.5"
+        >
+          <span className="font-hand text-sm text-[#5C5044]">
+            Membuka halaman MetaGenz...
+          </span>
+          <div className="w-full h-[2px] bg-[#E2D7C6] overflow-hidden rounded-full">
+            <motion.div
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{
+                duration: prefersReducedMotion ? 2.9 : 5.65,
+                ease: "linear",
+              }}
+              className="h-full w-full bg-gradient-to-r from-[#D97757] via-[#A84B2E] to-[#8E3D24] origin-left"
+            />
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 }

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Fraunces,
   Plus_Jakarta_Sans,
@@ -9,78 +9,70 @@ import { BackgroundMusicProvider } from "./components/BackgroundMusicContext";
 import SmoothScroll from "./components/SmoothScroll";
 import "./globals.css";
 
-// Heading Font
+const SITE_URL = "https://metagenzbukitcarmel.vercel.app";
+
 const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   style: ["normal", "italic"],
+  display: "swap",
 });
-// Body Font
+
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
-// Serif Font
+
 const lora = Lora({
   variable: "--font-lora",
   subsets: ["latin"],
   weight: ["400", "500", "600"],
   style: ["normal", "italic"],
+  display: "swap",
 });
-// Handwritten Font
+
 const caveat = Caveat({
   variable: "--font-caveat",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
+  display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#FDFBF7",
+};
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://metagenzbukitcarmel.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   applicationName: "MetaGenz Bukit Carmel",
   title: {
-    default: "MetaGenz | Youth GBT Bukit Carmel, Surabaya",
+    default: "MetaGenz Surabaya: Youth GBT Bukit Carmel (Ibadah Sabtu)",
     template: "%s | MetaGenz Bukit Carmel",
   },
   description:
-    "Website resmi MetaGenz, komunitas youth GBT Bukit Carmel Surabaya. Ibadah pemuda tiap Sabtu, event, pelayanan, galeri, dan Dinding Kenangan.",
-  keywords: [
-    "MetaGenz",
-    "MetaGenz Bukit Carmel",
-    "Bukit Carmel",
-    "Gereja Bukit Carmel",
-    "Youth Bukit Carmel",
-    "Ibadah Youth",
-    "Ibadah Pemuda",
-    "Youth Surabaya",
-    "Komunitas Pemuda",
-    "Gereja Surabaya",
-    "GBT Bukit Carmel",
-    "gbt",
-    "Bukit karmel"
-  ],
-  authors: [
-    {
-      name: "MetaGenz Bukit Carmel",
-    },
-  ],
+    "Komunitas youth GBT Bukit Carmel Surabaya. Ibadah pemuda setiap Sabtu pukul 18.30 WIB di Jl. Kupang Jaya No.102, small group, galeri, dan Dinding Kenangan.",
+  authors: [{ name: "MetaGenz Bukit Carmel" }],
   creator: "MetaGenz Bukit Carmel",
   publisher: "MetaGenz Bukit Carmel",
-  category: "Church",
+  category: "Community",
   formatDetection: {
     telephone: false,
     email: false,
     address: false,
   },
   alternates: {
-    canonical: "https://metagenzbukitcarmel.vercel.app",
+    canonical: SITE_URL,
   },
   openGraph: {
-    title: "MetaGenz Bukit Carmel",
+    title: "MetaGenz Surabaya: Youth GBT Bukit Carmel",
     description:
-      "Website resmi komunitas youth GBT Bukit Carmel.",
-    url: "https://metagenzbukitcarmel.vercel.app",
+      "Komunitas youth GBT Bukit Carmel Surabaya. Ibadah pemuda setiap Sabtu pukul 18.30 WIB di Jl. Kupang Jaya No.102, small group, dan event Gen Z.",
+    url: SITE_URL,
     siteName: "MetaGenz Bukit Carmel",
     locale: "id_ID",
     type: "website",
@@ -89,15 +81,15 @@ export const metadata: Metadata = {
         url: "/Images/hero.webp",
         width: 1200,
         height: 630,
-        alt: "MetaGenz Bukit Carmel",
+        alt: "Kebersamaan komunitas youth MetaGenz GBT Bukit Carmel Surabaya",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "MetaGenz Bukit Carmel",
+    title: "MetaGenz Surabaya: Youth GBT Bukit Carmel",
     description:
-      "Website resmi komunitas youth GBT Bukit Carmel.",
+      "Ibadah pemuda setiap Sabtu pukul 18.30 WIB di GBT Bukit Carmel, Jl. Kupang Jaya No.102, Surabaya.",
     images: ["/Images/hero.webp"],
   },
   robots: {
@@ -111,72 +103,147 @@ export const metadata: Metadata = {
   },
 };
 
-// Structured data (JSON-LD) — membantu Google paham MetaGenz sebagai
-// organisasi + jam ibadah rutinnya secara eksplisit, bukan cuma dari teks
-// bebas. Alamat di bawah ini sekarang alamat asli, diambil dari listing
-// Google Business Profile "GBT Bukit Carmel" yang sudah terverifikasi.
-//
-// @type sengaja pakai "Organization" (generik), bukan "ReligiousOrganization".
-// Schema.org tidak punya tipe resmi untuk "komunitas/kelompok pemuda", dan
-// MetaGenz sendiri lebih tepat digambarkan sebagai komunitas youth di dalam
-// gereja, bukan organisasi keagamaan formalnya itu sendiri (yang lebih pas
-// untuk GBT Bukit Carmel langsung). Identitas "komunitas youth GBT Bukit
-// Carmel" tetap disampaikan lewat teks di `description`, bukan lewat `@type`
-// — karena `@type` harus istilah resmi schema.org supaya Google bisa
-// membacanya sebagai structured data yang valid.
-const jsonLd = {
+// Unified @graph structured data for Google Search, Schema.org, and AI answer engines.
+const structuredData = {
   "@context": "https://schema.org",
-  "@type": "Organization",
-  name: "MetaGenz Bukit Carmel",
-  alternateName: ["MetaGenz", "GBT Bukit Carmel"],
-  url: "https://metagenzbukitcarmel.vercel.app",
-  logo: "https://metagenzbukitcarmel.vercel.app/Images/hero.webp",
-  image: "https://metagenzbukitcarmel.vercel.app/Images/hero.webp",
-  description:
-    "Komunitas youth GBT Bukit Carmel, Surabaya. Ibadah pemuda tiap Sabtu, komunitas, dan event untuk Gen Z.",
-  sameAs: ["https://www.instagram.com/metagenz/"],
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "Jl. Kupang Jaya No.102, Simomulyo, Kec. Sukomanunggal",
-    addressLocality: "Surabaya",
-    addressRegion: "Jawa Timur",
-    postalCode: "60281",
-    addressCountry: "ID",
-  },
-  openingHoursSpecification: {
-    "@type": "OpeningHoursSpecification",
-    dayOfWeek: "Saturday",
-    opens: "18:30",
-    closes: "20:00",
-  },
+  "@graph": [
+    {
+      "@type": "Church",
+      "@id": `${SITE_URL}/#church`,
+      name: "GBT Bukit Carmel",
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: "Jl. Kupang Jaya No.102, Simomulyo, Kec. Sukomanunggal",
+        addressLocality: "Surabaya",
+        addressRegion: "Jawa Timur",
+        postalCode: "60281",
+        addressCountry: "ID",
+      },
+      hasMap: "https://maps.app.goo.gl/YZFLxaPUyzh1UWrT8?g_st=aw",
+      openingHoursSpecification: [
+        {
+          "@type": "OpeningHoursSpecification",
+          dayOfWeek: "https://schema.org/Saturday",
+          opens: "18:00",
+          closes: "20:00",
+        },
+      ],
+    },
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: "MetaGenz Bukit Carmel",
+      alternateName: ["MetaGenz", "Metanoia Generationz", "Youth GBT Bukit Carmel"],
+      url: SITE_URL,
+      logo: `${SITE_URL}/Images/hero.webp`,
+      image: `${SITE_URL}/Images/hero.webp`,
+      foundingDate: "2021-12-11",
+      description:
+        "MetaGenz adalah komunitas youth GBT Bukit Carmel di Surabaya dengan ibadah pemuda setiap Sabtu pukul 18.30 WIB (opengate 18.00 WIB), small group, dan kegiatan Gen Z.",
+      parentOrganization: {
+        "@id": `${SITE_URL}/#church`,
+      },
+      location: {
+        "@id": `${SITE_URL}/#church`,
+      },
+      areaServed: {
+        "@type": "City",
+        name: "Surabaya",
+      },
+      sameAs: ["https://www.instagram.com/metagenz/"],
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: "MetaGenz Bukit Carmel",
+      alternateName: ["MetaGenz", "metagenzbukitcarmel.vercel.app"],
+      url: SITE_URL,
+      inLanguage: "id-ID",
+      publisher: {
+        "@id": `${SITE_URL}/#organization`,
+      },
+    },
+    {
+      "@type": "WebPage",
+      "@id": `${SITE_URL}/#webpage`,
+      url: SITE_URL,
+      name: "MetaGenz Surabaya: Youth GBT Bukit Carmel (Ibadah Sabtu)",
+      description:
+        "Komunitas youth GBT Bukit Carmel Surabaya. Ibadah pemuda setiap Sabtu pukul 18.30 WIB di Jl. Kupang Jaya No.102, small group, galeri, dan Dinding Kenangan.",
+      inLanguage: "id-ID",
+      dateModified: "2026-11-27",
+      isPartOf: {
+        "@id": `${SITE_URL}/#website`,
+      },
+      about: {
+        "@id": `${SITE_URL}/#organization`,
+      },
+    },
+    {
+      "@type": "VideoObject",
+      "@id": `${SITE_URL}/#highlight-reel`,
+      name: "Highlight Reel Youth Camp 2026 MetaGenz",
+      description:
+        "Cuplikan 47 detik kebersamaan Youth Camp 2026 komunitas youth MetaGenz GBT Bukit Carmel Surabaya.",
+      thumbnailUrl: "https://img.youtube.com/vi/6AsZGKh5qcw/hqdefault.jpg",
+      embedUrl: "https://www.youtube.com/embed/6AsZGKh5qcw",
+      contentUrl: "https://youtu.be/6AsZGKh5qcw",
+      duration: "PT47S",
+      publisher: {
+        "@id": `${SITE_URL}/#organization`,
+      },
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${SITE_URL}/#faq`,
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "Kapan dan di mana ibadah youth MetaGenz diadakan?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Ibadah youth MetaGenz diadakan setiap hari Sabtu pukul 18.30 WIB dengan opengate pukul 18.00 WIB di GBT Bukit Carmel, Jl. Kupang Jaya No.102, Simomulyo, Kec. Sukomanunggal, Surabaya.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Apakah boleh datang sendiri atau baru pertama kali ke MetaGenz?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Boleh. Kamu bisa datang sendiri maupun mengajak teman tanpa harus sudah mengenal siapa pun sebelumnya. Tim dan jemaat MetaGenz siap menyambut dari pintu masuk saat opengate pukul 18.00 WIB.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Siapa saja yang bisa ikut komunitas MetaGenz?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "MetaGenz terbuka bagi generasi muda dan Gen Z di Surabaya, baik pelajar, mahasiswa, maupun pekerja muda yang ingin bertumbuh dalam iman dan menemukan komunitas yang mendukung.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Apakah ibadah Sabtu MetaGenz perlu mendaftar atau berbayar?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Ibadah rutin Sabtu MetaGenz gratis dan tidak memerlukan pendaftaran sebelumnya. Kamu cukup langsung hadir di GBT Bukit Carmel, Jl. Kupang Jaya No.102, Surabaya.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Bagaimana cara ikut Small Group atau menghubungi pengurus MetaGenz?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Kamu bisa langsung berkenalan dengan pengurus setelah ibadah Sabtu selesai atau mengirim pesan langsung lewat Instagram resmi @metagenz.",
+          },
+        },
+      ],
+    },
+  ],
 };
 
-// Structured data (JSON-LD) tambahan — khusus tipe `WebSite`. Ini BEDA
-// dari `jsonLd` di atas (yang tipenya Organization, menjelaskan MetaGenz
-// sebagai *organisasi*). Google Search Central secara eksplisit bilang
-// sinyal PALING PENTING untuk menentukan "site name" yang tampil tebal di
-// hasil pencarian adalah structured data bertipe WebSite dengan properti
-// `name` — bukan Organization/ReligiousOrganization. Sebelum ini
-// ditambahkan, Google cuma punya Organization untuk dibaca, jadi
-// preferensi nama situs kita nggak pernah tersampaikan lewat jalur yang
-// paling dipercaya Google.
-//
-// `alternateName` diisi dua opsi cadangan:
-// - "MetaGenz": biar konsisten sama heading besar yang tampil di Hero
-//   section (lihat Hero.tsx), yang kemungkinan juga jadi salah satu
-//   sinyal yang dibaca Google dari konten halaman.
-// - "metagenzbukitcarmel.vercel.app": nama domain, direkomendasikan
-//   Google sebagai opsi cadangan khusus untuk situs yang masih baru /
-//   belum banyak sinyal kepercayaan, supaya kalau nama utama nggak
-//   dipilih, sistem Google tetap punya opsi lain yang relevan alih-alih
-//   fallback ke "Vercel".
-const websiteJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "MetaGenz Bukit Carmel",
-  alternateName: ["MetaGenz", "metagenzbukitcarmel.vercel.app"],
-  url: "https://metagenzbukitcarmel.vercel.app",
-};
+// Escape `<` so JSON-LD strings cannot prematurely close the script element.
+const serializedStructuredData = JSON.stringify(structuredData).replace(/</g, "\\u003c");
 
 export default function RootLayout({
   children,
@@ -189,18 +256,13 @@ export default function RootLayout({
       className={`${fraunces.variable} ${plusJakartaSans.variable} ${lora.variable} ${caveat.variable}`}
     >
       <head>
+        <link rel="alternate" type="text/plain" href="/llms.txt" title="MetaGenz LLMs Summary" />
         <script
           type="application/ld+json"
-          // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-        <script
-          type="application/ld+json"
-          // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializedStructuredData }}
         />
       </head>
-      <body className="antialiased bg-[#FDFBF7]">
+      <body className="antialiased bg-[#FDFBF7] text-[#1C1917]">
         <BackgroundMusicProvider>
           <SmoothScroll>{children}</SmoothScroll>
         </BackgroundMusicProvider>

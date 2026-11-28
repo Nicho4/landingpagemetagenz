@@ -11,9 +11,6 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 
-// Ganti path/volume ini kalau file musiknya beda lokasi/nama, atau kamu
-// mau volume default yang lain. Taruh file musiknya di public/audio
-// (sesuai path di bawah).
 const AUDIO_CONFIG = {
   src: "/audio/kau123.mp3",
   volume: 0.5,
@@ -30,8 +27,6 @@ const BackgroundMusicContext = createContext<BackgroundMusicContextValue | null>
 
 export function BackgroundMusicProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  // Halaman admin nggak boleh ada musik latar sama sekali. Sesuaikan
-  // prefix ini kalau ternyata route panel admin kamu bukan "/admin".
   const isAdminRoute = pathname?.startsWith("/admin") ?? false;
 
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -52,10 +47,6 @@ export function BackgroundMusicProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const play = useCallback(() => {
-    // Guard ini yang paling penting: siapapun/apapun yang manggil play()
-    // (klik manual toggle, autoplay-di-interaksi-pertama, atau unduck
-    // sehabis video kelar) tetap nggak akan nyalain musik selama masih
-    // di route admin.
     if (isAdminRoute) return;
     const audio = audioRef.current;
     if (!audio) return;
@@ -93,22 +84,20 @@ export function BackgroundMusicProvider({ children }: { children: ReactNode }) {
     }
   }, [play]);
 
-  // Begitu route berubah jadi admin (termasuk pindah lewat <Link>, bukan
-  // cuma hard reload), musik yang kebetulan lagi nyala langsung di-pause.
   useEffect(() => {
-    if (isAdminRoute) pause();
-  }, [isAdminRoute, pause]);
+    if (isAdminRoute) {
+      audioRef.current?.pause();
+    }
+  }, [isAdminRoute]);
 
   useEffect(() => {
     const audio = audioRef.current;
-    // Di halaman admin, listener "mulai di interaksi pertama" ini sama
-    // sekali nggak dipasang — jadi klik/scroll/keydown apapun di admin
-    // nggak akan pernah memicu musik nyala sendiri.
     if (!audio || isAdminRoute) return;
 
     const events: Array<keyof WindowEventMap> = ["pointerdown", "keydown", "scroll"];
 
     const tryStartOnFirstInteraction = (event: Event) => {
+      // Skip if the first interaction hit the toggle button so its own onClick handles playback.
       if ((event.target as HTMLElement | null)?.closest?.("[data-music-toggle]")) {
         return;
       }
@@ -124,7 +113,7 @@ export function BackgroundMusicProvider({ children }: { children: ReactNode }) {
         });
     };
 
-    events.forEach((e) => window.addEventListener(e, tryStartOnFirstInteraction));
+    events.forEach((e) => window.addEventListener(e, tryStartOnFirstInteraction, { passive: true }));
     return () => {
       events.forEach((e) => window.removeEventListener(e, tryStartOnFirstInteraction));
     };
@@ -132,7 +121,14 @@ export function BackgroundMusicProvider({ children }: { children: ReactNode }) {
 
   return (
     <BackgroundMusicContext.Provider value={{ isPlaying, toggle, duck, unduck }}>
-      <audio ref={audioRef} src={AUDIO_CONFIG.src} loop preload="none" />
+      <audio
+        ref={audioRef}
+        src={AUDIO_CONFIG.src}
+        loop
+        preload="none"
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+      />
       {children}
     </BackgroundMusicContext.Provider>
   );

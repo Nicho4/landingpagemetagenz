@@ -4,27 +4,14 @@ import { useId } from "react";
 
 export type FastenerType = "tape" | "pin" | "paperclip";
 
-// Washi tape / push-pin / paperclip — dipakai buat "nempelin" kartu-kartu
-// bergaya scrapbook di beberapa section (Visi & Misi di Connect.tsx,
-// Testimonials.tsx, dst). Sebelumnya komponen ini di-copy-paste persis sama
-// di dua file berbeda; disatukan di sini supaya cuma ada satu sumber
-// kebenaran — kalau mau ubah tampilan fastener, cukup ubah di sini.
-//
-// gradientId sekarang dibikin otomatis lewat useId() (bukan diterima
-// sebagai prop dari luar). Sebelumnya versi di Testimonials.tsx pakai id
-// literal "pinGradient" yang sama persis untuk SETIAP instance — itu aman
-// selama section itu cuma pernah punya satu fastener bertipe "pin", tapi
-// begitu ada dua atau lebih di halaman yang sama, itu jadi duplicate id di
-// DOM (HTML invalid, dan browser bisa salah ambil gradient punya instance
-// lain). useId() menjamin tiap instance dapat id unik tanpa perlu si
-// pemanggil mikirin itu sama sekali.
 export function Fastener({ type, color }: { type: FastenerType; color: string }) {
+  // Unique SVG gradient ID per instance prevents duplicate DOM IDs when multiple pins mount.
   const gradientId = useId();
 
   if (type === "tape") {
     return (
       <div
-        aria-hidden
+        aria-hidden="true"
         className="w-14 h-6"
         style={{
           background: `linear-gradient(135deg, ${color}66, ${color}33)`,
@@ -42,7 +29,7 @@ export function Fastener({ type, color }: { type: FastenerType; color: string })
         width="26"
         height="26"
         viewBox="0 0 26 26"
-        aria-hidden
+        aria-hidden="true"
         style={{ filter: "drop-shadow(0 3px 3px rgba(26,32,44,0.3))" }}
       >
         <defs>
@@ -63,7 +50,7 @@ export function Fastener({ type, color }: { type: FastenerType; color: string })
       height="46"
       viewBox="0 0 30 46"
       className="-rotate-6"
-      aria-hidden
+      aria-hidden="true"
       style={{ filter: "drop-shadow(0 3px 3px rgba(26,32,44,0.2))" }}
     >
       <path
