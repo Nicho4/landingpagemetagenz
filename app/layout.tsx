@@ -51,7 +51,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "MetaGenz Bukit Carmel",
   title: {
-    default: "MetaGenz Surabaya: Youth GBT Bukit Carmel (Ibadah Sabtu)",
+    default: "MetaGenz Surabaya: Youth GBT Bukit Carmel",
     template: "%s | MetaGenz Bukit Carmel",
   },
   description:
@@ -167,7 +167,7 @@ const structuredData = {
       "@type": "WebPage",
       "@id": `${SITE_URL}/#webpage`,
       url: SITE_URL,
-      name: "MetaGenz Surabaya: Youth GBT Bukit Carmel (Ibadah Sabtu)",
+      name: "MetaGenz Surabaya: Youth GBT Bukit Carmel",
       description:
         "Komunitas youth GBT Bukit Carmel Surabaya. Ibadah pemuda setiap Sabtu pukul 18.30 WIB di Jl. Kupang Jaya No.102, small group, galeri, dan Dinding Kenangan.",
       inLanguage: "id-ID",
